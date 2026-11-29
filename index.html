@@ -70,7 +70,54 @@
     #bossWrap .lab { font-size: 13px; font-weight: 800; margin-bottom: 4px; text-shadow: 0 2px 0 rgba(0,0,0,0.3); }
     #bossWrap .bar { height: 14px; background: rgba(0,20,30,0.55); border: 2px solid #FFCC00; }
     #bossHp { background: linear-gradient(90deg, #FF5A6A, #FF8A3A); }
-    #bossHint { margin-top: 8px; font-weight: 800; font-size: 15px; color: var(--ikea-yellow); text-shadow: 0 2px 0 rgba(0,40,80,0.5); }
+    #bossHint { display: none !important; }
+    #bossLegend {
+      margin-top: 8px; display: none; gap: 10px; justify-content: center; flex-wrap: wrap;
+      font-weight: 900; font-size: 15px; color: #fff; text-shadow: 0 2px 0 rgba(0,40,80,0.55);
+    }
+    #bossLegend.show { display: flex; animation: legendIn 0.25s ease-out; }
+    #bossLegend span { display: flex; align-items: center; gap: 4px; background: rgba(0,28,52,0.88); border: 2px solid #FFCC00; border-radius: 999px; padding: 4px 10px; }
+    @keyframes legendIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+    #guideCard {
+      position: absolute; left: 50%; top: calc(var(--hud-h) + env(safe-area-inset-top, 0px) + 12px);
+      transform: translateX(-50%);
+      z-index: 12; display: none; pointer-events: auto;
+      width: min(92vw, 440px); background: rgba(0, 28, 52, 0.94);
+      border: 3px solid var(--ikea-yellow); border-radius: 18px;
+      padding: 12px 14px 14px; color: #fff; text-align: center;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    }
+    #guideCard.show { display: block; }
+    #guideCard .gc-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 4px; }
+    #guideStep { font-weight: 900; color: var(--ikea-yellow); font-size: 14px; }
+    #guideSkip, #guideReplay {
+      appearance: none; font-family: inherit; font-weight: 800; cursor: pointer;
+      touch-action: manipulation;
+    }
+    #guideSkip { background: transparent; border: 0; color: #FFE9A0; font-size: 14px; padding: 8px 6px; min-height: 44px; }
+    #guideReplay {
+      margin-top: 8px; background: rgba(0,40,80,0.7); color: var(--ikea-yellow);
+      border: 2px solid var(--ikea-yellow); border-radius: 12px; padding: 10px 16px; font-size: 16px; min-height: 44px;
+    }
+    #guideIcon { font-size: 42px; line-height: 1.1; margin: 2px 0 4px; }
+    #guideLine { font-size: 22px; font-weight: 900; line-height: 1.35; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,0.35); }
+    #enemyIntro {
+      position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) scale(0.96);
+      z-index: 11; pointer-events: none; display: none;
+      min-width: min(88vw, 400px); text-align: center;
+      background: rgba(8, 24, 20, 0.92); border: 3px solid var(--ikea-yellow);
+      border-radius: 18px; padding: 14px 18px; color: #fff;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.4);
+    }
+    #enemyIntro.show { display: block; animation: introPop 0.2s ease-out; }
+    #enemyIntro .ei-name, #eiName { font-size: 26px; font-weight: 900; color: var(--ikea-yellow); }
+    #enemyIntro .ei-line, #eiLine { font-size: 20px; font-weight: 800; margin-top: 6px; line-height: 1.35; }
+    @keyframes introPop { from { opacity: 0; transform: translate(-50%, -50%) scale(0.86); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
+    @media (max-width: 420px) {
+      #guideLine { font-size: 20px; }
+      #eiName { font-size: 22px; }
+      #eiLine { font-size: 18px; }
+    }
     #combo {
       position: absolute; top: calc(var(--hud-h) + env(safe-area-inset-top, 0px) + 58px);
       left: 50%; transform: translateX(-50%);
@@ -103,7 +150,7 @@
     .subtitle { font-size: 13px; font-weight: 700; letter-spacing: 0.16em; opacity: 0.95; margin-bottom: 6px; }
     h1 { font-size: clamp(28px, 8vw, 42px); font-weight: 900; letter-spacing: 0.06em; line-height: 1.15; text-shadow: 0 3px 0 rgba(0,0,0,0.28); margin-bottom: 4px; }
     .tagline { font-size: 14px; opacity: 0.95; margin-bottom: 8px; }
-    .howto { background: rgba(0, 40, 70, 0.45); border: 1px solid rgba(255, 204, 0, 0.35); border-radius: 14px; padding: 9px 12px; text-align: left; font-size: 12.5px; line-height: 1.55; max-width: 400px; width: 100%; margin-bottom: 10px; }
+    .howto { background: rgba(0, 40, 70, 0.45); border: 1px solid rgba(255, 204, 0, 0.35); border-radius: 14px; padding: 10px 14px; text-align: left; font-size: 15px; line-height: 1.55; max-width: 400px; width: 100%; margin-bottom: 10px; }
     .howto b { color: var(--ikea-yellow); }
     .diffs { display: grid; grid-template-columns: 1fr 1fr 1fr 1fr; gap: 6px; width: 100%; max-width: 400px; margin-bottom: 12px; }
     .diffs button {
@@ -156,7 +203,7 @@
       display: none; margin-top: 3px; height: 5px; width: 78px; max-width: 28vw;
       background: rgba(255,255,255,0.22); border-radius: 99px; overflow: hidden;
     }
-    #wpnHud.cooling .wpn-cdbar { display: block; }
+    #wpnHud.cooling .wpn-cdbar { display: none; }
     #wpnHud .wpn-cdbar > i {
       display: block; height: 100%; width: var(--cd-pct, 0%);
       background: var(--ikea-yellow); border-radius: 99px;
@@ -182,9 +229,9 @@
     #bossWrap.show ~ #tempWep { top: calc(var(--hud-h) + env(safe-area-inset-top, 0px) + 188px); }
     #ultBtn {
       position: absolute;
-      right: calc(10px + var(--safe-r) + 92px);
+      right: calc(10px + var(--safe-r) + 104px);
       bottom: calc(var(--pad-h) + var(--safe-b) + 16px);
-      width: 72px; height: 72px; border-radius: 50%;
+      width: 80px; height: 80px; border-radius: 50%;
       z-index: 8; display: none; pointer-events: auto;
       appearance: none; border: 3px solid #6A2000;
       background: linear-gradient(180deg, #FFE36A, #FF7A18);
@@ -193,7 +240,8 @@
       box-shadow: 0 4px 0 #6A2000, 0 0 16px rgba(255,160,0,0.45);
       touch-action: manipulation; -webkit-user-select: none; user-select: none;
     }
-    #ultBtn.show { display: flex; animation: ultPulse 1s ease-in-out infinite; }
+    #ultBtn.show { display: flex; opacity: 0.55; filter: saturate(0.7); animation: none; }
+    #ultBtn.show.ready { opacity: 1; filter: none; animation: ultPulse 1s ease-in-out infinite; }
     #ultBtn .ult-ico { font-size: 22px; line-height: 1; }
     #ultBtn .ult-lab { font-size: 14px; letter-spacing: 0.04em; }
     @keyframes ultPulse {
@@ -246,7 +294,7 @@
       position: absolute;
       right: calc(10px + var(--safe-r));
       bottom: calc(var(--pad-h) + var(--safe-b) + 10px);
-      width: 86px; height: 86px; border-radius: 50%;
+      width: 96px; height: 96px; border-radius: 50%;
       z-index: 8; display: none; pointer-events: auto;
       appearance: none; border: 3px solid var(--ikea-blue-dark);
       background: var(--ikea-yellow); color: var(--ikea-blue-dark);
@@ -257,7 +305,7 @@
     }
     #atkBtn.show { display: flex; }
     #atkBtn .atk-ico { font-size: 30px; line-height: 1; position: relative; z-index: 2; }
-    #atkBtn .atk-lab { font-size: 16px; letter-spacing: 0.04em; position: relative; z-index: 2; }
+    #atkBtn .atk-lab { font-size: 18px; letter-spacing: 0.04em; position: relative; z-index: 2; font-weight: 900; }
     #atkBtn .atk-cd {
       position: absolute; inset: -3px; border-radius: 50%; pointer-events: none; z-index: 1;
       background: conic-gradient(from -90deg, rgba(0,30,60,0.66) var(--cd-ang, 0deg), transparent 0);
@@ -277,6 +325,25 @@
       100% { box-shadow: 0 4px 0 var(--ikea-blue-dark), 0 8px 18px rgba(0,0,0,0.28); }
     }
     #atkBtn.ready-pop { animation: atkReady 0.45s ease-out 1; }
+    #deskAtk {
+      display: none; position: absolute; z-index: 8; pointer-events: none;
+      right: calc(12px + var(--safe-r));
+      bottom: calc(var(--pad-h) + var(--safe-b) + 92px);
+      width: 62px; height: 62px; border-radius: 50%;
+      background: rgba(0,51,153,0.88); color: #fff;
+      border: 3px solid var(--ikea-yellow);
+      box-shadow: 0 3px 0 var(--ikea-blue-dark);
+      align-items: center; justify-content: center;
+      font-weight: 900; font-size: 11px; letter-spacing: 0.02em; text-align: center;
+    }
+    #deskAtk .atk-cd {
+      position: absolute; inset: -3px; border-radius: 50%; pointer-events: none;
+      background: conic-gradient(from -90deg, rgba(0,30,60,0.66) var(--cd-ang, 0deg), transparent 0);
+      opacity: 0;
+    }
+    #deskAtk.show { display: flex; }
+    #deskAtk.cooling .atk-cd { opacity: 1; }
+    #deskAtk .desk-k { position: relative; z-index: 2; line-height: 1.15; }
     #atkCallout {
       position: absolute;
       right: calc(10px + var(--safe-r) + 96px);
@@ -294,9 +361,9 @@
     }
     @keyframes atkCallIn { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
     @media (max-height: 700px) {
-      #atkBtn { width: 72px; height: 72px; }
-      #atkBtn .atk-ico { font-size: 26px; }
-      #atkBtn .atk-lab { font-size: 14px; }
+      #atkBtn { width: 88px; height: 88px; }
+      #atkBtn .atk-ico { font-size: 28px; }
+      #atkBtn .atk-lab { font-size: 16px; }
     }
     @media (max-height: 780px) {
       .howto { font-size: 12px; padding: 7px 10px; line-height: 1.45; margin-bottom: 8px; }
@@ -335,6 +402,11 @@
       <div class="bar"><i id="bossHp"></i></div>
       <div class="ult-row"><span>大招</span><div class="bar ult"><i id="ultBar"></i></div></div>
       <div id="bossHint">方向鍵移動，空白鍵或點滑鼠出拳！</div>
+      <div id="bossLegend" aria-hidden="true">
+        <span>🔴 躲紅區</span>
+        <span>💫 破綻暴擊</span>
+        <span>🍌 蓄大招</span>
+      </div>
     </div>
 <div id="wpnHud">
       <div class="wpn-icon-wrap">
@@ -359,15 +431,9 @@
       <div class="new-record" id="newRecord">★ 新紀錄！</div>
       <div class="result" id="result" hidden></div>
       <div class="howto" id="howto">
-        <div>移動：用<b>手指拖曳</b>花生，或按住螢幕左右底部的方向鍵；電腦可用方向鍵／A D</div>
-        <div>黃香蕉 <b>+10</b>，金香蕉 <b>+20</b>，稀有<b>無花果最補 +30</b></div>
-        <div>吃到<b>爛香蕉</b>會<b>拉肚子</b>（扣 5 分、變慢），不會扣命</div>
-        <div>長大：<b>小花生 → 中花生 → 大花生 → 超級花生</b>。小花生打不贏小怪，只能躲開；中花生可打倒<b>搗蛋小猴子、果蠅群、小花蛇</b>，大花生才能打倒<b>蜜獾、小豹、鱷魚</b>。打倒後會掉<b>臨時武器</b></div>
-        <div>接住彩色泡泡可<b>變裝</b>，並獲得<b>專屬武器</b>（自動發射，或按「出拳」鈕／空白鍵）</div>
-        <div>小怪<b>一次一隻</b>，打倒後才會出現下一隻（小／中花生先打層級 A，成為大花生後出現層級 B）。全部打倒並成為<b>超級花生</b>後，<b>大猩猩老大</b>才會登場。躲開紅區與撲擊，接香蕉回氣並蓄<b>大招</b>；被碰到會扣分並短暫無敵。牠喘不過氣時攻擊會<b>暴擊</b>（手機按「大招」鈕，電腦按 F 或 Shift）</div>
-        <div><b>簡單</b>沒有爛香蕉、判定較寬鬆；被碰到扣分較少；危急時<b>莎莎哥哥</b>（IKEA鯊魚）會來幫忙</div>
-        <div><b>困難／地獄</b>判定較嚴</div>
-        <div><b>困難／地獄</b>敵人更快、預警更短、碰撞扣分更多；地獄頭目更早暴怒、攻擊更密</div>
+        <div>左右移動，接住香蕉長大。綠標「可以打！」，紅標「打不贏，快躲！」</div>
+        <div>按<b>攻擊</b>鈕或<b>空白鍵</b>攻擊，不會自動出招。</div>
+        <div>頭目：<b>躲紅區</b>，破綻可暴擊，接香蕉蓄<b>大招</b>。</div>
       </div>
       <div class="diffs" id="diffs">
         <button type="button" data-diff="easy">簡單</button>
@@ -379,6 +445,7 @@
         <button id="btn" type="button">開始遊戲</button>
         <button id="btn2" type="button" hidden>下一關</button>
       </div>
+      <button id="guideReplay" type="button">再看一次教學</button>
       <div id="bestHint"></div>
     </div>
     <div id="book" class="hidden">
@@ -393,8 +460,15 @@
       <div class="cb-fx"></div>
       <div class="cb-twist"></div>
     </div>
-    <div id="atkCallout" aria-hidden="true">按這裡出拳！</div>
-    <button id="atkBtn" type="button" aria-label="出拳"><span class="atk-cd" aria-hidden="true"></span><span class="atk-ico">👊</span><span class="atk-lab">出拳</span></button>
+    <div id="atkCallout" aria-hidden="true">按這裡攻擊！</div>
+    <div id="deskAtk" aria-hidden="true"><span class="atk-cd" aria-hidden="true"></span><span class="desk-k">空白鍵</span></div>
+    <button id="atkBtn" type="button" aria-label="攻擊"><span class="atk-cd" aria-hidden="true"></span><span class="atk-ico">👊</span><span class="atk-lab">攻擊</span></button>
+    <div id="guideCard">
+      <div class="gc-top"><span id="guideStep">1 / 6</span><button type="button" id="guideSkip">跳過教學</button></div>
+      <div class="gc-icon" id="guideIcon">🍌</div>
+      <div class="gc-line" id="guideLine">左右移動，接住香蕉長大！</div>
+    </div>
+    <div id="enemyIntro" aria-hidden="true"><div id="eiName"></div><div id="eiLine"></div></div>
     <button id="ultBtn" type="button" aria-label="大招"><span class="ult-ico">💥</span><span class="ult-lab">大招</span></button>
     <div id="pads" aria-hidden="true">
       <button type="button" id="padL" aria-label="向左移動">◀</button>
@@ -2299,20 +2373,20 @@ function drawFig(c, x, y, rot, scale, cut) {
   };
   /* ---- extensible costume weapons (add a key here when adding a costume) ---- */
   var WEAPON_DEFS = {
-    prince_white:   { name: "權杖光束",     dmg: 14, knock: 8,  cd: 1.40, speed: 620, style: "beam" },
-    sailor_idol:    { name: "麥克風音波",   dmg: 8,  knock: 11, cd: 1.50, speed: 300, style: "wave", area: 54 },
-    pink_idol:      { name: "愛心飛彈",     dmg: 6,  knock: 5,  cd: 1.25, speed: 420, style: "heart", count: 2 },
-    groom:          { name: "玫瑰花飛鏢",   dmg: 4,  knock: 4,  cd: 1.20, speed: 520, style: "rose", count: 3 },
-    bride:          { name: "丟捧花",       dmg: 16, knock: 9,  cd: 1.70, speed: 280, style: "bouquet", lob: 1, area: 52 },
-    bikini:         { name: "水槍",         dmg: 3,  knock: 3,  cd: 0.90, speed: 580, style: "water", count: 3 },
-    yellow_gingham: { name: "草帽迴旋鏢",   dmg: 7,  knock: 8,  cd: 1.45, speed: 400, style: "hat", boomerang: 1 },
-    sailor_dress:   { name: "珍珠包甩擊",   dmg: 15, knock: 10, cd: 1.35, speed: 360, style: "bag" },
-    strawberry:     { name: "草莓炸彈",     dmg: 18, knock: 10, cd: 1.80, speed: 260, style: "berry", lob: 1, area: 58 },
-    cinderella:     { name: "玻璃鞋",       dmg: 11, knock: 7,  cd: 1.40, speed: 480, style: "slipper", bounce: 1 },
-    snow_prince:    { name: "寶劍",         dmg: 14, knock: 7,  cd: 1.30, speed: 520, style: "sword" },
-    cinder_prince:  { name: "南瓜馬車衝撞", dmg: 20, knock: 14, cd: 2.00, speed: 340, style: "carriage", area: 46 },
-    cafe:           { name: "潑冰咖啡",     dmg: 10, knock: 9,  cd: 1.45, speed: 300, style: "coffee", area: 52, stun: 0.7 },
-    cherry:         { name: "櫻桃彈",       dmg: 5,  knock: 4,  cd: 0.95, speed: 500, style: "cherry", count: 2 }
+    prince_white:   { name: "權杖光束",     dmg: 14, knock: 8,  cd: 0.38, speed: 620, style: "beam" },
+    sailor_idol:    { name: "麥克風音波",   dmg: 8,  knock: 11, cd: 0.40, speed: 300, style: "wave", area: 54 },
+    pink_idol:      { name: "愛心飛彈",     dmg: 6,  knock: 5,  cd: 0.30, speed: 420, style: "heart", count: 2 },
+    groom:          { name: "玫瑰花飛鏢",   dmg: 4,  knock: 4,  cd: 0.28, speed: 520, style: "rose", count: 3 },
+    bride:          { name: "丟捧花",       dmg: 16, knock: 9,  cd: 0.42, speed: 280, style: "bouquet", lob: 1, area: 52 },
+    bikini:         { name: "水槍",         dmg: 3,  knock: 3,  cd: 0.25, speed: 580, style: "water", count: 3 },
+    yellow_gingham: { name: "草帽迴旋鏢",   dmg: 7,  knock: 8,  cd: 0.38, speed: 400, style: "hat", boomerang: 1 },
+    sailor_dress:   { name: "珍珠包甩擊",   dmg: 15, knock: 10, cd: 0.36, speed: 360, style: "bag" },
+    strawberry:     { name: "草莓炸彈",     dmg: 18, knock: 10, cd: 0.45, speed: 260, style: "berry", lob: 1, area: 58 },
+    cinderella:     { name: "玻璃鞋",       dmg: 11, knock: 7,  cd: 0.36, speed: 480, style: "slipper", bounce: 1 },
+    snow_prince:    { name: "寶劍",         dmg: 14, knock: 7,  cd: 0.34, speed: 520, style: "sword" },
+    cinder_prince:  { name: "南瓜馬車衝撞", dmg: 20, knock: 14, cd: 0.45, speed: 340, style: "carriage", area: 46 },
+    cafe:           { name: "潑冰咖啡",     dmg: 10, knock: 9,  cd: 0.40, speed: 300, style: "coffee", area: 52, stun: 0.7 },
+    cherry:         { name: "櫻桃彈",       dmg: 5,  knock: 4,  cd: 0.26, speed: 500, style: "cherry", count: 2 }
   };
   var COSTUME_SCENES = {
     cinderella:     { scene: "宮殿舞廳", draw: "palace_gold" },
@@ -2483,19 +2557,15 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
   function isTouchUi() { return !!touchMode; }
   function paintBossHint() {
-    if (!bossHintEl) return;
-    var hint = isTouchUi()
-      ? "躲開紅區，接香蕉蓄大招，按「出拳」攻擊，蓄滿按「大招」！"
-      : "躲開紅區，接香蕉蓄大招；空白鍵攻擊，F 或 Shift 放必殺！";
-    if (typeof bossTiredT !== "undefined" && bossTiredT > 0) hint = "牠喘不過氣了，快攻擊（暴擊）！";
-    else if (typeof ultMeter !== "undefined" && ultMeter >= ULT_MAX) hint = isTouchUi() ? "大招已充能，按下「大招」！" : "大招已充能，按 F 或 Shift！";
-    else if (typeof bossPhase2 !== "undefined" && bossPhase2) hint = "暴怒中！紅區更快，注意裂地縫隙！";
-    bossHintEl.textContent = hint;
+    if (bossHintEl) bossHintEl.textContent = "";
   }
   function shouldShowAtkBtn() {
     if (!isTouchUi()) return false;
+    if (state !== "play" && state !== "boss") return false;
+    if (guide && guide.on && guide.step < 2) return false;
     if (state === "boss") return true;
-    if (state === "play" && currentCostume && WEAPON_DEFS[currentCostume]) return true;
+    if (guide && guide.on && guide.step >= 2) return true;
+    if (state === "play" && stageIdx() >= 1) return true;
     return false;
   }
   function paintAtkBtn() {
@@ -2531,13 +2601,28 @@ function drawFig(c, x, y, rot, scale, cut) {
         atkBtn.classList.add("ready-pop");
       }
       var lab = atkBtn.querySelector(".atk-lab");
-      if (lab) lab.textContent = cooling ? (remain.toFixed(1) + "s") : "出拳";
+      if (lab) lab.textContent = "攻擊";
+    }
+    var desk = document.getElementById("deskAtk");
+    if (desk) {
+      var showDesk = !isTouchUi() && shouldShowAtkBtnDesk();
+      desk.classList.toggle("show", showDesk);
+      desk.classList.toggle("cooling", showDesk && frac > 0.01);
+      desk.style.setProperty("--cd-ang", ang);
     }
     if (wpnHud) {
       wpnHud.style.setProperty("--cd-ang", ang);
       wpnHud.style.setProperty("--cd-pct", pct);
       wpnHud.classList.toggle("cooling", frac > 0.01 && wpnHud.classList.contains("show"));
     }
+  }
+  function shouldShowAtkBtnDesk() {
+    if (state !== "play" && state !== "boss") return false;
+    if (guide && guide.on && guide.step < 2) return false;
+    if (state === "boss") return true;
+    if (guide && guide.on && guide.step >= 2) return true;
+    if (state === "play" && stageIdx() >= 1) return true;
+    return false;
   }
   function showAtkCallout() {
     if (!atkCallout || !isTouchUi() || !shouldShowAtkBtn()) return;
@@ -3109,13 +3194,14 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (it.mold && difficulty !== "easy") {
       gained = Math.max(1, Math.round(gained * 0.5));
       gAdd = Math.max(0, Math.floor(gAdd * 0.5));
-      floater(mouthPos().x, mouthPos().y - 58, "發霉了…", "#C8E06A", 16);
+      floater(mouthPos().x, mouthPos().y - 58, "香蕉發霉了！", "#C8E06A", 20);
     }
     score += gained;
     addGrowth(gAdd);
     addThreat(tAdd);
     eatT = 0.38;
     lastEatKind = it.type === "fig" ? "fig" : "banana";
+    if (guide && guide.on) guide.ate += 1;
     if (goldBurstT > 0 && it.type === "banana") {
       floater(mouthPos().x, mouthPos().y - 70, "午夜金蕉！", "#FFD24A", 18);
     }
@@ -3311,12 +3397,12 @@ function drawFig(c, x, y, rot, scale, cut) {
 
   /* ENEMY_ROSTER_V1 */
   var MINION_KINDS = {
-    monkey:       { id: "monkey", name: "搗蛋小猴子", tier: "A", needStage: 1, hp: 16, speed: 80, h: 96, drop: "sling", swarm: 0 },
-    fruit_fly:    { id: "fruit_fly", name: "果蠅群", tier: "A", needStage: 1, hp: 14, speed: 92, h: 70, drop: "sling", swarm: 5 },
-    snake:        { id: "snake", name: "小花蛇", tier: "A", needStage: 1, hp: 16, speed: 84, h: 90, drop: "sling", swarm: 0 },
-    honey_badger: { id: "honey_badger", name: "蜜獾", tier: "B", needStage: 2, hp: 30, speed: 76, h: 112, drop: "coco", swarm: 0 },
-    leopard:      { id: "leopard", name: "小豹", tier: "B", needStage: 2, hp: 28, speed: 90, h: 110, drop: "coco", swarm: 0 },
-    crocodile:    { id: "crocodile", name: "鱷魚", tier: "B", needStage: 2, hp: 32, speed: 64, h: 124, drop: "coco", swarm: 0 }
+    monkey:       { id: "monkey", name: "搗蛋小猴子", tier: "A", needStage: 1, hp: 42, speed: 80, h: 96, drop: "sling", swarm: 0 },
+    fruit_fly:    { id: "fruit_fly", name: "果蠅群", tier: "A", needStage: 1, hp: 36, speed: 92, h: 70, drop: "sling", swarm: 5 },
+    snake:        { id: "snake", name: "小花蛇", tier: "A", needStage: 1, hp: 42, speed: 84, h: 90, drop: "sling", swarm: 0 },
+    honey_badger: { id: "honey_badger", name: "蜜獾", tier: "B", needStage: 2, hp: 90, speed: 76, h: 112, drop: "coco", swarm: 0 },
+    leopard:      { id: "leopard", name: "小豹", tier: "B", needStage: 2, hp: 84, speed: 90, h: 110, drop: "coco", swarm: 0 },
+    crocodile:    { id: "crocodile", name: "鱷魚", tier: "B", needStage: 2, hp: 94, speed: 64, h: 124, drop: "coco", swarm: 0 }
   };
   var MINION_DEFS = {
     A: { name: "搗蛋小猴子", tier: "A", needStage: 1, hp: 16, speed: 78, h: 92, drop: "sling" },
@@ -3365,7 +3451,8 @@ function drawFig(c, x, y, rot, scale, cut) {
     player.x = clamp(player.x + dir * 16, margin, cssW - margin);
     shake = Math.max(shake, fromBoss ? 0.36 : 0.26);
     if (audio.hurt) audio.hurt();
-    floater(player.x, player.y - spriteH() * 0.78, "-" + n, "#FF8A8A", 24);
+    floater(player.x, player.y - spriteH() * 0.78, "-" + n + " 被撞到！", "#FF8A8A", 26);
+    if (guide && guide.on && guide.step === 1) guide.hit = 1;
     if (typeof paintHud === "function") paintHud();
     return true;
   }
@@ -3397,6 +3484,7 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
   function tickEnemySequence(dt) {
     if (state !== "play") return;
+    if (guide && guide.on) return;
     var alive = 0, i;
     for (i = 0; i < minions.length; i++) if (minions[i].state !== "dead") alive++;
     if (alive > 0) return;
@@ -3424,10 +3512,465 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (!it || it.type === "rotten" || it.type === "allen" || it.type === "costume") return;
     it.mold = 1;
   }
+  /* GUIDE_V3 */
+  var TUTORIAL_KEY = "huashengBananaV3TutorialDone";
+  var guide = { on: 0, step: 0, force: 0, moved: 0, ate: 0, startX: 0, t: 0, dodged: 0, hit: 0, picked: 0, disrupt: 0, bossDodge: 0 };
+  var seenIntro = {};
+  var introT = 0;
+  var introKind = null;
+  var hazards = [];
+  var fireHeld = 0;
+  var previewFreeze = 0;
+  var puddleSlowT = 0;
+  var quakeT = 0;
+  var bossLegendT = 0;
+  var ENEMY_BLURB = {
+    monkey: "會搶香蕉！",
+    fruit_fly: "會讓香蕉發霉！",
+    snake: "會橫躺擋路，咬到會變慢！",
+    honey_badger: "會挖土丟石擋路！",
+    leopard: "會撲擊，還會拍飛香蕉！",
+    crocodile: "會衝撞，並留下水窪！",
+    gorilla: "會丟木頭擋路，跺地震落水果！"
+  };
+  var GUIDE_STEPS = [
+    { icon: "🍌", line: "左右移動，接住香蕉長大！" },
+    { icon: "🚫", line: "太小了，快躲！碰到會扣分" },
+    { icon: "👊", line: "可以打了！按「攻擊」鈕或空白鍵" },
+    { icon: "🎁", line: "撿起掉落的武器！" },
+    { icon: "⚠️", line: "怪獸會搶香蕉、擋路或拍飛水果！" },
+    { icon: "💥", line: "紅區要躲；破綻可暴擊；接香蕉蓄大招" }
+  ];
+  function allowHazards() {
+    if (guide.on && guide.step === 4) return difficulty !== "easy";
+    return difficulty !== "easy" && !guide.on;
+  }
+  function hazardDur() {
+    if (difficulty === "hell") return 4.0;
+    if (difficulty === "hard") return 3.2;
+    return 2.5;
+  }
+  function wantTutorial() {
+    if (window.__skipTutorial) return false;
+    if (guide.force) return true;
+    try { return localStorage.getItem(TUTORIAL_KEY) !== "1"; } catch (e) { return true; }
+  }
+  function markTutorialDone() {
+    try { localStorage.setItem(TUTORIAL_KEY, "1"); } catch (e) {}
+  }
+  function guideEls() {
+    return {
+      card: document.getElementById("guideCard"),
+      step: document.getElementById("guideStep"),
+      icon: document.getElementById("guideIcon"),
+      line: document.getElementById("guideLine")
+    };
+  }
+  function paintGuideCard() {
+    var el = guideEls();
+    if (!el.card) return;
+    if (!guide.on) { el.card.classList.remove("show"); return; }
+    var steps = (difficulty === "easy") ? 5 : 6;
+    var idx = guide.step;
+    var vis = idx + 1;
+    if (difficulty === "easy" && idx >= 4) vis = idx; /* skipped disrupt in numbering: 1-5 */
+    var tot = steps;
+    var rec = GUIDE_STEPS[idx] || GUIDE_STEPS[0];
+    el.card.classList.add("show");
+    if (el.step) el.step.textContent = vis + " / " + tot;
+    if (el.icon) el.icon.textContent = rec.icon;
+    if (el.line) el.line.textContent = rec.line;
+  }
+  function hideGuideCard() {
+    var el = guideEls();
+    if (el.card) el.card.classList.remove("show");
+  }
+  function startTutorial() {
+    guide.on = 1; guide.step = 0; guide.moved = 0; guide.ate = 0;
+    guide.dodged = 0; guide.hit = 0; guide.picked = 0; guide.disrupt = 0; guide.bossDodge = 0;
+    guide.t = 0; guide.startX = player.x; guide.force = 0;
+    enemyQueue = []; nextEnemyT = 99; minions = []; items = []; hazards = [];
+    seenIntro = {}; growth = 0; score = 0; tempWep = null; currentCostume = null;
+    spawnAcc = 99;
+    paintGuideCard();
+    paintHud(); paintAtkBtn(); paintWeaponHud();
+    spawnGuideBananas();
+  }
+  function spawnGuideBananas() {
+    var n, x;
+    for (n = 0; n < 3; n++) {
+      x = clamp(player.x + (n - 1) * 70, 40, cssW - 40);
+      items.push({ type: "banana", x: x, y: playTop() + 8 + n * 10, vy: 70, rot: 0, rotv: 0.4, phase: n, variant: 0, scale: 1, sway: 0, homing: false });
+    }
+  }
+  function finishTutorial(skipped) {
+    markTutorialDone();
+    guide.on = 0;
+    hideGuideCard();
+    hideEnemyIntro();
+    hazards = [];
+    minions = []; items = [];
+    resetPlay(false);
+    floater(cssW * 0.5, cssH * 0.32, skipped ? "已跳過教學，開始冒險！" : "教學完成！開始冒險！", "#FFE36A", 26);
+    paintAtkBtn();
+  }
+  function skipTutorial() { finishTutorial(true); }
+  function replayTutorial() {
+    guide.force = 1;
+    try { localStorage.removeItem(TUTORIAL_KEY); } catch (e) {}
+    audio.ensure();
+    startGame();
+  }
+  function advanceGuide() {
+    var next = guide.step + 1;
+    if (guide.step === 3 && difficulty === "easy") next = 5;
+    if (next > 5) { finishTutorial(false); return; }
+    guide.step = next;
+    guide.t = 0;
+    paintGuideCard();
+    paintAtkBtn();
+    enterGuideStep(guide.step);
+  }
+  function enterGuideStep(step) {
+    if (step === 1) {
+      growth = 0; paintHud();
+      minions = []; items = [];
+      spawnMinion("A", "monkey");
+      if (minions[0]) { minions[0].x = cssW * 0.72; minions[0].y = floorY(); minions[0].state = "chase"; minions[0].t = 0.4; minions[0]._guide = 1; }
+      floater(cssW * 0.5, cssH * 0.28, "太小了，快躲！碰到會扣分", "#FF8A8A", 24);
+    } else if (step === 2) {
+      growth = 28; paintHud();
+      if (!minions.length || minions[0].state === "dead") {
+        minions = []; spawnMinion("A", "monkey");
+      }
+      if (minions[0]) { minions[0].hp = minions[0].maxHp; minions[0].state = "chase"; minions[0].t = 0.8; minions[0].x = cssW * 0.7; minions[0]._guide = 1; }
+      floater(cssW * 0.5, cssH * 0.28, "可以打了！按「攻擊」或空白鍵", "#7DDA6A", 24);
+    } else if (step === 3) {
+      /* weapon should drop when dummy dies; if already dead ensure a drop */
+      var has = false, i;
+      for (i = 0; i < items.length; i++) if (items[i].type === "minionWep") has = true;
+      if (!has) {
+        items.push({ type: "minionWep", wep: "sling", x: player.x + 40, y: playTop() + 40, vy: 80, rot: 0, rotv: 1, phase: 0, variant: 0, scale: 1, sway: 0, homing: false });
+      }
+    } else if (step === 4) {
+      minions = []; items = []; hazards = [];
+      spawnGuideBananas();
+      spawnMinion("A", "monkey");
+      if (minions[0]) { minions[0].x = cssW * 0.3; minions[0].state = "chase"; minions[0].t = 0.2; minions[0]._guide = 1; }
+    } else if (step === 5) {
+      growth = 88; paintHud();
+      startBoss();
+      bossIntro = 0.3;
+      grab = 0;
+      showBossLegend(6);
+    }
+  }
+  function tickGuide(dt) {
+    if (!guide.on) return;
+    guide.t += dt;
+    if (guide.step === 0) {
+      if (Math.abs(player.x - guide.startX) > 28) guide.moved = 1;
+      if (items.length < 1 && guide.t > 0.4) spawnGuideBananas();
+      if (guide.moved && guide.ate > 0) advanceGuide();
+    } else if (guide.step === 1) {
+      if (!minions.length && guide.t > 0.8) {
+        spawnMinion("A", "monkey");
+        if (minions[0]) { minions[0].x = cssW * 0.75; minions[0]._guide = 1; }
+      }
+      if (guide.dodged || guide.hit || guide.t > 10) advanceGuide();
+    } else if (guide.step === 2) {
+      if (guide.hit || (minions[0] && minions[0].hp < minions[0].maxHp) || (minions[0] && minions[0].state === "dead")) {
+        if (minions[0] && minions[0].state === "dead") { advanceGuide(); }
+        else if (guide.hit || (minions[0] && minions[0].hp < minions[0].maxHp)) {
+          /* wait until dead, or if they dealt a hit keep waiting; auto-defeat after a hit + 1.2s so they see drop */
+          if (minions[0] && minions[0].hp < minions[0].maxHp && minions[0].state !== "dead" && guide.t > 1.6) defeatMinion(minions[0]);
+          if (minions[0] && minions[0].state === "dead") advanceGuide();
+        }
+      }
+      if (guide.t > 16) { if (minions[0] && minions[0].state !== "dead") defeatMinion(minions[0]); advanceGuide(); }
+    } else if (guide.step === 3) {
+      if (guide.picked || tempWep) advanceGuide();
+      if (guide.t > 12) advanceGuide();
+    } else if (guide.step === 4) {
+      if (guide.disrupt || guide.t > 8) advanceGuide();
+    } else if (guide.step === 5) {
+      if (guide.bossDodge || guide.t > 10) finishTutorial(false);
+    }
+  }
+  function showEnemyIntro(kind) {
+    if (!kind || seenIntro[kind]) return;
+    seenIntro[kind] = 1;
+    introKind = kind;
+    introT = 1.5;
+    var name = kind === "gorilla" ? "大猩猩老大" : ((MINION_KINDS[kind] && MINION_KINDS[kind].name) || kind);
+    var line = ENEMY_BLURB[kind] || "小心靠近！";
+    var box = document.getElementById("enemyIntro");
+    var nEl = document.getElementById("eiName");
+    var lEl = document.getElementById("eiLine");
+    if (nEl) nEl.textContent = name;
+    if (lEl) lEl.textContent = line;
+    if (box) { box.classList.add("show"); box.setAttribute("aria-hidden", "false"); }
+  }
+  function hideEnemyIntro() {
+    introT = 0; introKind = null;
+    var box = document.getElementById("enemyIntro");
+    if (box) { box.classList.remove("show"); box.setAttribute("aria-hidden", "true"); }
+  }
+  function showBossLegend(sec) {
+    var el = document.getElementById("bossLegend");
+    if (!el) return;
+    el.classList.add("show");
+    bossLegendT = sec || 4.5;
+  }
+  function tickBossLegend(dt) {
+    if (bossLegendT <= 0) return;
+    bossLegendT -= dt;
+    if (bossLegendT <= 0) {
+      var el = document.getElementById("bossLegend");
+      if (el) el.classList.remove("show");
+    }
+  }
+  function canFightMinion(mn) {
+    var st = stageIdx();
+    if (st < 1) return false;
+    if (mn.tier === "B" && st < 2) return false;
+    return true;
+  }
+  function needStageLabel(mn) {
+    if (stageIdx() < 1) return "需要中花生";
+    if (mn.tier === "B" && stageIdx() < 2) return "需要大花生";
+    return "";
+  }
+  function drawMinionBadge(mn, h) {
+    if (!mn || mn.state === "dead") return;
+    var can = canFightMinion(mn);
+    var x = mn.x, y = mn.y - h - 10;
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.font = "800 15px PingFang TC, Microsoft JhengHei, sans-serif";
+    var main = can ? "可以打！" : "打不贏，快躲！";
+    var sub = can ? "" : ("🔒 " + needStageLabel(mn));
+    var w = Math.max(84, ctx.measureText(main).width + 18);
+    var bh = sub ? 34 : 22;
+    ctx.fillStyle = can ? "rgba(20,110,40,0.92)" : "rgba(150,20,20,0.94)";
+    ctx.strokeStyle = can ? "#7DDA6A" : "#FF8A8A";
+    ctx.lineWidth = 2;
+    var rx = x - w / 2, ry = y - bh;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(rx, ry, w, bh, 8);
+    else { ctx.rect(rx, ry, w, bh); }
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#fff";
+    ctx.fillText(main, x, ry + (sub ? 15 : 16));
+    if (sub) {
+      ctx.font = "800 11px PingFang TC, Microsoft JhengHei, sans-serif";
+      ctx.fillStyle = "#FFE36A";
+      ctx.fillText(sub, x, ry + 28);
+    }
+    ctx.restore();
+  }
+  function spawnHazard(h) {
+    if (!h) return null;
+    if (!allowHazards() && !(guide.on && guide.step === 4)) return null;
+    h.t = 0;
+    h.dur = h.dur || hazardDur();
+    h.bumped = 0;
+    h.wet = 0;
+    hazards.push(h);
+    if (guide.on) guide.disrupt = 1;
+    return h;
+  }
+  function spawnRockAt(x, falling) {
+    var floor = floorY();
+    if (falling) {
+      spawnHazard({ type: "fallRock", x: x, y: playTop() - 10, vy: 280, r: 28, land: 1, warn: 0, dur: hazardDur() + 0.8 });
+    } else {
+      spawnHazard({ type: "rock", x: x, y: floor, r: 28, dur: hazardDur() });
+    }
+  }
+  function spawnLogAt(x) {
+    spawnHazard({ type: "fallLog", x: x, y: playTop() - 16, vy: 260, r: 36, w: 70, land: 1, dur: hazardDur() + 1, warn: 0 });
+  }
+  function spawnPuddleAt(x) {
+    spawnHazard({ type: "puddle", x: x, y: floorY(), r: 62, dur: hazardDur() + 0.6 });
+  }
+  function spawnSnakeCoil(x, fruit) {
+    var h = spawnHazard({ type: "snakeCoil", x: x, y: floorY(), r: 52, w: 120, dur: hazardDur(), fruit: fruit || null });
+    if (fruit) fruit.locked = 1;
+    return h;
+  }
+  function tickHazards(dt) {
+    var floor = floorY(), i, h;
+    if (puddleSlowT > 0) puddleSlowT -= dt;
+    if (quakeT > 0) quakeT -= dt;
+    for (i = hazards.length - 1; i >= 0; i--) {
+      h = hazards[i];
+      h.t += dt;
+      if (h.type === "fallRock" || h.type === "fallLog") {
+        h.y += (h.vy || 260) * dt;
+        if (h.y >= floor - 4) {
+          h.y = floor;
+          h.type = h.type === "fallLog" ? "log" : "rock";
+          h.t = 0;
+          if (audio.hitSfx) audio.hitSfx("bag");
+          shake = Math.max(shake, 0.18);
+        }
+      }
+      if (h.fruit && items.indexOf(h.fruit) < 0) h.fruit = null;
+      if (h.fruit) h.fruit.locked = 1;
+      if (h.t >= h.dur) {
+        if (h.fruit) h.fruit.locked = 0;
+        hazards.splice(i, 1);
+      }
+    }
+  }
+  function resolveHazards() {
+    if (!hazards.length) return;
+    var body = (typeof bodyScale === "function" ? 28 * bodyScale() : 28);
+    var i, h, dx, lim, inPuddle = 0;
+    for (i = 0; i < hazards.length; i++) {
+      h = hazards[i];
+      if (h.type === "fallRock" || h.type === "fallLog") continue;
+      dx = player.x - h.x;
+      lim = (h.w ? h.w * 0.5 : h.r) + body * 0.55;
+      if (h.type === "puddle") {
+        if (Math.abs(dx) < lim) {
+          inPuddle = 1;
+          puddleSlowT = 0.25;
+          if (!h.wet) {
+            h.wet = 1;
+            floater(player.x, player.y - spriteH() * 0.78, "踩到水窪，變慢了！", "#7EC8FF", 24);
+            if (guide.on) guide.disrupt = 1;
+          }
+        }
+      } else {
+        if (Math.abs(dx) < lim) {
+          var dir = dx >= 0 ? 1 : -1;
+          if (Math.abs(dx) < 1) dir = player.x > cssW * 0.5 ? 1 : -1;
+          player.x = h.x + dir * lim;
+          keyVel = 0;
+          if (!h.bumped) {
+            h.bumped = 1;
+            floater(player.x, player.y - spriteH() * 0.78, "擋路了！", "#FFD0A0", 24);
+            if (audio.stun) audio.stun();
+            if (guide.on) guide.disrupt = 1;
+          }
+        }
+      }
+    }
+    if (!inPuddle && puddleSlowT < 0) puddleSlowT = 0;
+  }
+  function drawHazards() {
+    var floor = floorY(), i, h, pulse;
+    for (i = 0; i < hazards.length; i++) {
+      h = hazards[i];
+      ctx.save();
+      if (h.type === "fallRock" || h.type === "fallLog") {
+        /* shadow warning under landing */
+        ctx.globalAlpha = 0.4;
+        ctx.fillStyle = "rgba(20,10,0,0.55)";
+        ctx.beginPath();
+        ctx.ellipse(h.x, floor - 4, h.type === "fallLog" ? 40 : 28, 12, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = h.type === "fallLog" ? "#6A4424" : "#8A6A3A";
+        ctx.strokeStyle = "#2A1808";
+        ctx.lineWidth = 2;
+        if (h.type === "fallLog") {
+          ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(0.4);
+          ctx.fillRect(-34, -10, 68, 20); ctx.strokeRect(-34, -10, 68, 20);
+          ctx.restore();
+        } else {
+          ctx.beginPath(); ctx.arc(h.x, h.y, 16, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+      } else if (h.type === "rock") {
+        ctx.fillStyle = "#7A5A34";
+        ctx.strokeStyle = "#3A2810";
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(h.x, floor - 12, 22, 16, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#9A7A50";
+        ctx.beginPath(); ctx.ellipse(h.x - 6, floor - 16, 8, 6, 0, 0, Math.PI * 2); ctx.fill();
+      } else if (h.type === "log") {
+        ctx.fillStyle = "#6A4424";
+        ctx.strokeStyle = "#2A1808";
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(h.x, floor - 14, 38, 14, -0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.strokeStyle = "rgba(255,220,160,0.35)";
+        ctx.beginPath(); ctx.ellipse(h.x, floor - 14, 20, 6, -0.15, 0, Math.PI * 2); ctx.stroke();
+      } else if (h.type === "puddle") {
+        pulse = 0.85 + 0.15 * Math.sin(decorT * 6);
+        ctx.globalAlpha = 0.72;
+        ctx.fillStyle = "rgba(40,130,180,0.55)";
+        ctx.strokeStyle = "rgba(180,230,255,0.8)";
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(h.x, floor - 4, h.r * pulse, 16, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      } else if (h.type === "snakeCoil") {
+        ctx.strokeStyle = "#6AAA3A";
+        ctx.fillStyle = "rgba(80,160,40,0.45)";
+        ctx.lineWidth = 8;
+        ctx.lineCap = "round";
+        ctx.beginPath();
+        ctx.ellipse(h.x, floor - 8, (h.w || 120) * 0.45, 12, 0, 0, Math.PI * 2);
+        ctx.fill(); ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+  function triggerQuake() {
+    if (!allowHazards() && !(guide.on && guide.step === 5)) return;
+    if (quakeT > 0.4) return;
+    quakeT = 0.9;
+    shake = Math.max(shake, 0.48);
+    floater(cssW * 0.5, cssH * 0.30, "地面在震！", "#FFD0A0", 28);
+    var i, it;
+    for (i = 0; i < items.length; i++) {
+      it = items[i];
+      if (it.type === "banana" || it.type === "golden" || it.type === "fig") {
+        it.vx = (it.vx || 0) + (Math.random() * 2 - 1) * (difficulty === "hell" ? 240 : 170);
+        it.vy = (it.vy || 80) * 1.4 + 50;
+      }
+    }
+    if (audio.roar) audio.roar();
+  }
+  function leopardSwatFruit(mn) {
+    if (!allowHazards() && !(guide.on && guide.step === 4)) return false;
+    var i, it, did = 0;
+    for (i = 0; i < items.length; i++) {
+      it = items[i];
+      if (it.type !== "banana" && it.type !== "golden" && it.type !== "fig") continue;
+      if (Math.abs(it.x - mn.x) < 70 && it.y < floorY() - 20) {
+        it.vx = (mn.face || 1) * (difficulty === "hell" ? 280 : 200);
+        it.sway = 2.2;
+        floater(it.x, it.y - 12, "香蕉被拍飛了！", "#FFD0A0", 20);
+        did = 1;
+        if (guide.on) guide.disrupt = 1;
+        if (audio.whoosh) audio.whoosh("punch");
+        break;
+      }
+    }
+    return !!did;
+  }
+  function drawAtkRingDesktop() {
+    if (isTouchUi()) return;
+    if (state !== "play" && state !== "boss") return;
+    if (weaponCd <= 0 && punchCd <= 0) return;
+    var frac = 0;
+    if (weaponCd > 0 && weaponCdMax > 0) frac = Math.min(1, weaponCd / weaponCdMax);
+    else if (punchCd > 0) frac = Math.min(1, punchCd / 0.34);
+    var x = player.x + 36, y = player.y - spriteH() * 0.7;
+    ctx.save();
+    ctx.strokeStyle = "rgba(255,204,0,0.35)";
+    ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(x, y, 11, 0, Math.PI * 2); ctx.stroke();
+    ctx.strokeStyle = "#FFCC00";
+    ctx.beginPath(); ctx.arc(x, y, 11, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2, false); ctx.stroke();
+    ctx.restore();
+  }
+
 
   var TEMP_WEP_DEFS = {
-    sling: { id: "sling", name: "堅果彈弓", style: "nut", dmg: 10, knock: 7, uses: 4, dur: 12, cd: 0.95, speed: 520, area: 32, icon: "sling" },
-    coco:  { id: "coco",  name: "椰子砲",   style: "coco", dmg: 16, knock: 11, uses: 3, dur: 12, cd: 1.15, speed: 380, area: 52, icon: "coco" }
+    sling: { id: "sling", name: "堅果彈弓", style: "nut", dmg: 10, knock: 7, uses: 5, dur: 14, cd: 0.30, speed: 520, area: 32, icon: "sling" },
+    coco:  { id: "coco",  name: "椰子砲",   style: "coco", dmg: 16, knock: 11, uses: 4, dur: 14, cd: 0.38, speed: 380, area: 52, icon: "coco" }
   };
 
   function stageIdx() { return currentStage().idx; }
@@ -3476,7 +4019,8 @@ function drawFig(c, x, y, rot, scale, cut) {
     var def = TEMP_WEP_DEFS[id];
     if (!def) return;
     tempWep = { id: def.id, name: def.name, style: def.style, dmg: def.dmg, knock: def.knock, uses: def.uses, t: def.dur, dur: def.dur, cd: def.cd, speed: def.speed, area: def.area, icon: def.icon };
-    floater(player.x, player.y - spriteH() * 0.85, "撿到" + def.name + "！", "#FFE36A", 22);
+    floater(player.x, player.y - spriteH() * 0.85, "撿到武器：" + def.name + "！", "#FFE36A", 24);
+    if (guide && guide.on) guide.picked = 1;
     if (audio.bonus) audio.bonus();
     paintTempWep();
     paintWeaponHud();
@@ -3513,6 +4057,10 @@ function drawFig(c, x, y, rot, scale, cut) {
       state: "enter", t: 0, throwCd: rand(1.2, t.throwCd), hurtT: 0, steal: null, drop: def.drop,
       hitLock: 0, swarm: def.swarm || 0, warnX: x, warnR: 50, _ph: rand(0, 8)
     });
+    var last = minions[minions.length - 1];
+    var hm = difficulty === "hell" ? 1.35 : difficulty === "hard" ? 1.2 : 1;
+    if (last && !guide.on) { last.hp = Math.round(last.hp * hm); last.maxHp = last.hp; }
+    if (typeof showEnemyIntro === "function") showEnemyIntro(last.kind);
     if (st < 1 && minionHintT <= 0) {
       showMinionHint("太小了打不贏，先吃香蕉長大！");
     }
@@ -3631,7 +4179,8 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (Math.abs(mn.x - frs.x) < 32 && Math.abs(mn.y - frs.y) < mn.h * 0.75) {
         items.splice(items.indexOf(frs), 1);
         burst(mn.x, mn.y - mn.h * 0.5, "#FFCC00", 10, "star");
-        floater(mn.x, mn.y - mn.h * 0.7, "香蕉被偷走了！", "#FFB0A0", 16);
+        floater(mn.x, mn.y - mn.h * 0.7, "香蕉被搶走了！", "#FFB0A0", 22);
+        if (guide && guide.on) guide.disrupt = 1;
         if (audio.catch) audio.catch();
         mn.steal = null;
         mn.state = "chase";
@@ -3650,7 +4199,10 @@ function drawFig(c, x, y, rot, scale, cut) {
       mn.t -= dt;
       mn.vy += 980 * dt; mn.x += (mn.vx || 0) * dt; mn.y += mn.vy * dt;
       if (mn.y >= floor) { mn.y = floor; mn.vy = 0; }
-      if (mn.t <= 0) { mn.state = "chase"; mn.t = 0.55 / freq; mn.vx = 0; }
+      if (mn.t <= 0) {
+        mn.state = "chase"; mn.t = 0.55 / freq; mn.vx = 0;
+        if (guide && guide.on && guide.step === 1 && !guide.hit) guide.dodged = 1;
+      }
     }
   }
   function stepFruitFly(mn, dt, mul, wind0, freq, floor) {
@@ -3669,7 +4221,8 @@ function drawFig(c, x, y, rot, scale, cut) {
           if ((it.type === "banana" || it.type === "golden" || it.type === "fig") && !it.mold && Math.abs(it.x - mn.x) < 70 && Math.abs(it.y - mn.y) < 90) {
             moldifyFruit(it);
             burst(it.x, it.y, "#7A9A3A", 6, "spark");
-            floater(it.x, it.y - 16, difficulty === "easy" ? "沾到黴了" : "香蕉發霉了", "#C8E06A", 14);
+            floater(it.x, it.y - 16, "香蕉發霉了！", "#C8E06A", 20);
+            if (guide && guide.on) guide.disrupt = 1;
             if (audio.tummy) { /* light buzz via warn-like */ }
             break;
           }
@@ -3705,11 +4258,30 @@ function drawFig(c, x, y, rot, scale, cut) {
       mn.x += mn.face * mn.speed * mul * 0.92 * dt;
       mn.y = floor - 6 - Math.abs(Math.sin(decorT * 7 + mn.x * 0.05)) * 14;
       if (mn.t <= 0) {
-        beginTelegraph(mn, wind0 * 1.05, "咬擊！", "snake");
-        mn.warnX = mn.x + mn.face * 90;
-        mn.warnR = 42;
-        mn.state = "coil";
-        mn.t = wind0 * 1.05;
+        if (typeof allowHazards === "function" && allowHazards() && Math.random() < 0.48) {
+          var frc = typeof nearestFruit === "function" ? nearestFruit() : null;
+          beginTelegraph(mn, wind0 * 1.05, "擋路！", "snake");
+          mn.state = "coilBlock";
+          mn.t = wind0 * 1.05;
+          mn.warnX = frc ? frc.x : (mn.x + mn.face * 80);
+          mn.warnR = 50;
+          mn._coilFr = frc;
+        } else {
+          beginTelegraph(mn, wind0 * 1.05, "咬擊！", "snake");
+          mn.warnX = mn.x + mn.face * 90;
+          mn.warnR = 42;
+          mn.state = "coil";
+          mn.t = wind0 * 1.05;
+        }
+      }
+    } else if (mn.state === "coilBlock") {
+      mn.t -= dt;
+      mn.y = floor - 4;
+      if (mn._coilFr) mn.x = lerp(mn.x, mn._coilFr.x, clamp(4 * dt, 0, 1));
+      if (mn.t <= 0) {
+        if (typeof spawnSnakeCoil === "function") spawnSnakeCoil(mn.x, mn._coilFr);
+        floater(mn.x, mn.y - mn.h * 0.7, mn._coilFr ? "纏住香蕉了！" : "擋路了！", "#C8FF6A", 20);
+        mn.state = "chase"; mn.t = 1.1 / freq; mn._coilFr = null;
       }
     } else if (mn.state === "coil" || mn.state === "telegraph") {
       mn.state = "coil";
@@ -3743,10 +4315,28 @@ function drawFig(c, x, y, rot, scale, cut) {
       mn.y = floor;
       mn.x += mn.face * mn.speed * mul * 0.8 * dt;
       if (mn.t <= 0) {
-        beginTelegraph(mn, wind0 * 1.08, "衝撞！", "badger");
-        mn.warnX = (mn.x + (mn.face > 0 ? cssW : 0)) / 2;
-        mn.warnR = 70;
-        mn.warnBand = { x0: mn.face > 0 ? mn.x : 0, x1: mn.face > 0 ? cssW : mn.x };
+        if (typeof allowHazards === "function" && allowHazards() && Math.random() < 0.55) {
+          beginTelegraph(mn, wind0 * 1.1, "丟石頭！", "badger");
+          mn.state = "dig";
+          mn.t = wind0 * 1.1;
+          mn.digX = clamp(player.x + rand(-24, 24), 48, cssW - 48);
+          mn.warnX = mn.digX; mn.warnR = 36; mn.warnShadow = 1;
+        } else {
+          beginTelegraph(mn, wind0 * 1.08, "衝撞！", "badger");
+          mn.warnX = (mn.x + (mn.face > 0 ? cssW : 0)) / 2;
+          mn.warnR = 70;
+          mn.warnBand = { x0: mn.face > 0 ? mn.x : 0, x1: mn.face > 0 ? cssW : mn.x };
+        }
+      }
+    } else if (mn.state === "dig") {
+      mn.t -= dt;
+      mn.y = floor - 10;
+      mn.warnX = mn.digX;
+      if (mn.t <= 0) {
+        if (typeof spawnRockAt === "function") spawnRockAt(mn.digX, true);
+        if (audio.minionAtk) audio.minionAtk("honey_badger");
+        burst(mn.x, mn.y - 8, "#8A6A3A", 10, "spark");
+        mn.state = "chase"; mn.t = 0.55 / freq;
       }
     } else if (mn.state === "telegraph") {
       mn.t -= dt;
@@ -3783,6 +4373,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       mn.t -= dt;
       mn.y = floor;
       mn.x += mn.face * mn.speed * mul * 0.7 * dt;
+      if (typeof leopardSwatFruit === "function" && Math.random() < 1.6 * dt * freq) leopardSwatFruit(mn);
       if (mn.t <= 0) {
         beginTelegraph(mn, wind0, "撲擊！", "leopard");
         mn._tx = clamp(player.x + rand(-10, 10), 50, cssW - 50);
@@ -3851,7 +4442,10 @@ function drawFig(c, x, y, rot, scale, cut) {
       mn.vy = (mn.vy || 0) + 900 * dt;
       mn.y += mn.vy * dt;
       if (mn.y > floor) { mn.y = floor; mn.vy = 0; }
-      if (mn.t <= 0) { mn.state = "chase"; mn.t = 0.65 / freq; mn.vx = 0; mn.vy = 0; }
+      if (mn.t <= 0) {
+        if (typeof spawnPuddleAt === "function") spawnPuddleAt(mn.x);
+        mn.state = "chase"; mn.t = 0.65 / freq; mn.vx = 0; mn.vy = 0;
+      }
     }
   }
   function drawMinionWarn() {
@@ -3859,7 +4453,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     var floor = floorY();
     for (var i = 0; i < minions.length; i++) {
       var mn = minions[i];
-      if (mn.state !== "telegraph" && mn.state !== "coil") continue;
+      if (mn.state !== "telegraph" && mn.state !== "coil" && mn.state !== "dig" && mn.state !== "coilBlock") continue;
       var pulse = 0.5 + 0.5 * Math.sin(decorT * 10);
       var wx = mn.warnX || player.x, wr = mn.warnR || 50;
       var label = mn.warnLabel || "躲開！";
@@ -3964,7 +4558,8 @@ function drawFig(c, x, y, rot, scale, cut) {
       sh.vx *= -0.45; sh.vy = -Math.abs(sh.vy) * 0.3 - 40;
       sh.life = Math.min(sh.life, 0.28);
       sh.hit = 1;
-      showMinionHint("太小了打不贏，先吃香蕉長大！");
+      floater(player.x, player.y - spriteH() * 0.8, "打不動！先長大", "#FFD0A0", 24);
+      showMinionHint("打不動！先長大");
       if (audio.stun) audio.stun();
       return true;
     }
@@ -3972,7 +4567,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       sh.vx *= -0.6; sh.vy = -Math.abs(sh.vy) * 0.25 - 30;
       sh.life = Math.min(sh.life, 0.28);
       sh.hit = 1;
-      floater(mn.x, mn.y - mn.h * 0.7, "太強了！還不夠大！", "#FFD0A0", 18);
+      floater(mn.x, mn.y - mn.h * 0.7, "打不動！先長大", "#FFD0A0", 24);
       if (audio.stun) audio.stun();
       return true;
     }
@@ -3982,6 +4577,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     mn.hurtT = 0.4;
     mn.kbX = ((mn.x < player.x) ? -1 : 1) * 240;
     mn.kbY = -150;
+    if (guide && guide.on && guide.step === 2) guide.hit = 1;
     triggerHitFeel(sh.x || mn.x, sh.y || (mn.y - mn.h * 0.5), sh.style, "-" + dmg);
     if (mn.hp <= 0) defeatMinion(mn);
     return !sh.boomerang;
@@ -3992,6 +4588,8 @@ function drawFig(c, x, y, rot, scale, cut) {
     mn.hp = 0;
     burst(mn.x, mn.y - mn.h * 0.5, "#FFCC00", 18, "star");
     floater(mn.x, mn.y - mn.h * 0.8, mn.name + "倒下了！", "#FFE36A", 18);
+    var dropName = (typeof TEMP_WEP_DEFS !== "undefined" && TEMP_WEP_DEFS[mn.drop]) ? TEMP_WEP_DEFS[mn.drop].name : "臨時武器";
+    floater(mn.x, mn.y - mn.h * 1.05, "掉落武器：" + dropName, "#FFE36A", 22);
     score += mn.tier === "B" ? 20 : 12;
     paintHud();
     items.push({
@@ -4045,6 +4643,7 @@ function drawFig(c, x, y, rot, scale, cut) {
         ctx.restore();
       }
       ctx.restore();
+      if (mn.state !== "dead" && typeof drawMinionBadge === "function") drawMinionBadge(mn, h);
     }
   }
   function drawMinionWepItem(it, t) {
@@ -4068,8 +4667,10 @@ function drawFig(c, x, y, rot, scale, cut) {
   function paintUltHud() {
     if (ultBar) ultBar.style.width = (100 * ultMeter / ULT_MAX) + "%";
     if (ultBtn) {
-      var ready = state === "boss" && bossIntro <= 0 && ultMeter >= ULT_MAX && !(ultFX && ultFX.on);
-      ultBtn.classList.toggle("show", !!ready);
+      var inBoss = isTouchUi() && state === "boss" && bossIntro <= 0;
+      var ready = inBoss && ultMeter >= ULT_MAX && !(ultFX && ultFX.on);
+      ultBtn.classList.toggle("show", !!inBoss);
+      ultBtn.classList.toggle("ready", !!ready);
     }
   }
   function addUlt(n) {
@@ -4126,6 +4727,7 @@ function drawFig(c, x, y, rot, scale, cut) {
   function planBossAttack(forceKind) {
     var kinds = ["throw", "slam", "sweep"];
     if (bossPhase2) kinds.push("fissure");
+    if (typeof allowHazards === "function" && allowHazards()) kinds.push("log");
     if (bossAtk.last && kinds.length > 1) kinds = kinds.filter(function (k) { return k !== bossAtk.last; });
     var kind = forceKind || kinds[Math.floor(Math.random() * kinds.length)];
     var t = bossTune();
@@ -4152,6 +4754,12 @@ function drawFig(c, x, y, rot, scale, cut) {
       var gw = 78 + (difficulty === "easy" ? 22 : difficulty === "hell" ? -16 : 0);
       var gx = clamp(rand(70, cssW - 70), 70, cssW - 70);
       zones.push({ type: "gap", safe0: gx - gw / 2, safe1: gx + gw / 2 });
+    } else if (kind === "log") {
+      var nLog = bossPhase2 ? (difficulty === "hell" ? 3 : 2) : 1;
+      if (difficulty === "hell") nLog += 1;
+      for (var li = 0; li < nLog; li++) {
+        zones.push({ type: "circle", x: clamp(player.x + (li === 0 ? rand(-20, 20) : rand(-140, 140)), 50, cssW - 50), r: 40, log: 1 });
+      }
     }
     bossAtk.phase = "telegraph";
     bossAtk.kind = kind; bossAtk.last = kind;
@@ -4230,10 +4838,10 @@ function drawFig(c, x, y, rot, scale, cut) {
     function bossPhase2At() { return difficulty === "hell" ? 0.60 : 0.50; }
   function bossHpFor() {
     var L = level || 1, p = monsterPower || 0;
-    if (difficulty === "easy") return 1000 + L * 80 + Math.round(p * 90);
-    if (difficulty === "hard") return 1750 + L * 110 + Math.round(p * 120);
-    if (difficulty === "hell") return 2000 + L * 125 + Math.round(p * 130);
-    return 1300 + L * 90 + Math.round(p * 100);
+    if (difficulty === "easy") return 1600 + L * 90 + Math.round(p * 100);
+    if (difficulty === "hard") return 2600 + L * 130 + Math.round(p * 130);
+    if (difficulty === "hell") return 2050 + L * 90 + Math.round(p * 90);
+    return 2300 + L * 110 + Math.round(p * 120);
   }
   function clampBossX() {
     var sc = monster.sc || 1;
@@ -4362,6 +4970,10 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (state !== "boss") return;
     if (typeof tickBossMotion === "function") tickBossMotion(dt);
     if (typeof tickAxeShots === "function") tickAxeShots(dt);
+    if (typeof tickHazards === "function") tickHazards(dt);
+    if (typeof tickBossLegend === "function") tickBossLegend(dt);
+    if (typeof tickGuide === "function") tickGuide(dt);
+    if (guide && guide.on) grab = Math.min(grab, 40);
     if (bossIntro > 0) return;
     var t = bossTune();
     if (playerStunT > 0) playerStunT -= dt;
@@ -4408,7 +5020,12 @@ function drawFig(c, x, y, rot, scale, cut) {
       bossAtk.t += dt;
       if (!bossAtk.hitDone && bossAtk.t >= 0.02) {
         bossAtk.hitDone = 1;
+        if (bossAtk.kind === "log") {
+          (bossAtk.zones || []).forEach(function (z) { if (typeof spawnLogAt === "function") spawnLogAt(z.x); });
+        }
+        if ((bossAtk.kind === "slam" || bossAtk.kind === "fissure" || (bossPhase2 && bossAtk.kind === "sweep")) && typeof triggerQuake === "function") triggerQuake();
         if (playerInBossZones(bossAtk.zones)) bossPlayerHit(bossAtk.kind);
+        if (guide && guide.on && guide.step === 5 && !playerInBossZones(bossAtk.zones)) guide.bossDodge = 1;
       }
       if (bossAtk.t >= bossAtk.act) {
         var big = bossAtk.kind === "slam" || bossAtk.kind === "sweep" || bossAtk.kind === "fissure";
@@ -4515,8 +5132,8 @@ function drawFig(c, x, y, rot, scale, cut) {
     weaponCd = 0.4;
     audio.boss();
     if (bossLab) bossLab.textContent = "大猩猩老大";
-    floater(cssW * 0.5, cssH * 0.34, "保護雨林！", "#FFCC00", 28);
-    floater(cssW * 0.5, cssH * 0.40, "躲開紅區，接香蕉蓄大招！", "#FFE36A", 18);
+    if (typeof showEnemyIntro === "function") showEnemyIntro("gorilla");
+    if (typeof showBossLegend === "function") showBossLegend(guide && guide.on ? 8 : 4.5);
     paintHud();
     paintUltHud();
     paintWeaponHud();
@@ -4530,14 +5147,25 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
 
   function doPunch() {
-    if (state !== "boss" || bossIntro > 0) return;
-    if (punchCd > 0) return;
     if (playerStunT > 0) return;
-    punchCd = 0.18;
-    punchT = 0.38;
-    punchPoseDur = 0.38;
-    var mx = monster.x, my = monster.y - 90 * (monster.sc || 1);
-    applyBossDamage(8, { style: "punch", x: mx, y: my });
+    if (state === "boss" && bossIntro > 0) return;
+    if (state !== "play" && state !== "boss") return;
+    if (state === "play" && stageIdx() < 1 && !(guide && guide.on && guide.step >= 2)) return;
+    if (punchCd > 0 || weaponCd > 0) return;
+    punchCd = 0.34;
+    weaponCd = 0.34;
+    weaponCdMax = 0.34;
+    punchT = 0.22;
+    punchPoseDur = 0.22;
+    if (state === "boss") {
+      var mx = monster.x, my = monster.y - 90 * (monster.sc || 1);
+      applyBossDamage(8, { style: "punch", x: mx, y: my });
+    } else {
+      var aim = typeof nearestAimTarget === "function" ? nearestAimTarget() : null;
+      if (aim && aim.kind === "minion" && aim.ref && Math.abs(aim.x - player.x) < 130) {
+        applyMinionShot({ x: aim.x, y: aim.y, dmg: 8, style: "punch", hit: 0, boomerang: false }, aim.ref);
+      }
+    }
     if (audio.whoosh) audio.whoosh("punch");
     paintCooldown();
   }
@@ -4548,7 +5176,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (state === "boss" && playerStunT > 0) return;
     var def = typeof activeWeaponDef === "function" ? activeWeaponDef() : (currentCostume && WEAPON_DEFS[currentCostume]);
     if (!def) {
-      if (state === "boss" && manual) doPunch();
+      if (manual) doPunch();
       return;
     }
     if (weaponCd > 0) return;
@@ -4970,6 +5598,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       ctx.drawImage(q, player.x + 28 * bodyScale(), player.y - h - 8, qs, qs);
     }
     if (carriageDash.on && currentCostume === "cinder_prince" && !(ultFX && ultFX.on)) drawCarriageDash();
+    if (typeof drawAtkRingDesktop === "function") drawAtkRingDesktop();
   }
 
   function maybeCallShark() {
@@ -5184,6 +5813,9 @@ function drawFig(c, x, y, rot, scale, cut) {
     costumeLock = 0; costumeLastAt = 0; costumeEver = 0; costumeBag = []; costumeSpawnLog = []; scheduleCostume();
     if (typeof resetMinions === "function") resetMinions();
     rottenSpawned = 0; playerIFrameT = 0; playerKbX = 0; axeShots = [];
+    hazards = []; puddleSlowT = 0; quakeT = 0; fireHeld = 0;
+    if (typeof guide !== "undefined") guide.on = 0;
+    if (!(guide && guide.on)) seenIntro = {};
     if (typeof buildEnemyQueue === "function") buildEnemyQueue();
     tempWep = null;
     if (typeof resetBossFight === "function") resetBossFight();
@@ -5213,6 +5845,12 @@ function drawFig(c, x, y, rot, scale, cut) {
     audio.start();
     try { localStorage.setItem(DIFF_KEY, difficulty); } catch (e) {}
     resetPlay(false);
+    if (typeof wantTutorial === "function" && wantTutorial()) startTutorial();
+    else {
+      if (typeof guide !== "undefined") guide.on = 0;
+      if (typeof hideGuideCard === "function") hideGuideCard();
+    }
+    if (typeof paintAtkBtn === "function") paintAtkBtn();
   }
   function nextLevel() {
     audio.ensure();
@@ -5348,6 +5986,7 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
 
   function itemHitsPlayer(it) {
+    if (it.locked) return false;
     var mouth = mouthPos();
     var rad = hitRadius();
     var dx = it.x - mouth.x;
@@ -5395,6 +6034,10 @@ function drawFig(c, x, y, rot, scale, cut) {
     } else seagull.on = false;
   }
   function update(dt) {
+    if (previewFreeze) {
+      if (typeof paintCooldown === "function") paintCooldown();
+      return;
+    }
     if (typeof ultFX !== "undefined" && ultFX.on) {
       ultFX.t += dt;
       if (typeof tickUltFX === "function") tickUltFX();
@@ -5407,6 +6050,11 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (shake > 0) shake -= dt;
       if (typeof paintCooldown === "function") paintCooldown();
       return;
+    }
+    if (typeof introT !== "undefined" && introT > 0) {
+      introT -= dt;
+      dt *= 0.22;
+      if (introT <= 0 && typeof hideEnemyIntro === "function") hideEnemyIntro();
     }
     decorT += dt;
     player.bob = Math.sin(decorT * 2.4) * 0.5 + 0.5;
@@ -5450,6 +6098,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     var margin = 62 * bodyScale();
     var wantLean = 0;
     var speedMul = tummyT > 0 ? 0.42 : 1;
+    if (puddleSlowT > 0) speedMul *= 0.48;
     if (speedBoostT > 0) speedMul *= 1.45;
 
     if (playerIFrameT > 0) playerIFrameT -= dt;
@@ -5492,8 +6141,8 @@ function drawFig(c, x, y, rot, scale, cut) {
         player.x = clamped;
       }
       if (playerStunT > 0) { keyVel = 0; wantLean = 0; }
-      else if (state === "play" && typeof activeWeaponDef === "function" && activeWeaponDef() && weaponCd <= 0) tryFire(false);
-      else if (state === "play" && currentCostume && weaponCd <= 0) tryFire(false);
+      if (typeof resolveHazards === "function") resolveHazards();
+      if (fireHeld && playerStunT <= 0) tryFire(true);
     } else {
       wantLean = Math.sin(decorT * 0.8) * 0.04;
     }
@@ -5502,12 +6151,15 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (state === "play") {
       spawnAcc -= dt;
       if (spawnAcc <= 0) {
-        if (!(window.__simMode && window.__simMode.noFruit)) spawnItem();
+        if (!(guide && guide.on) && !(window.__simMode && window.__simMode.noFruit)) spawnItem();
         spawnAcc = difficultyTune().interval * rand(0.75, 1.15);
       }
-      tickCostumeScheduler(dt);
+      if (!(guide && guide.on)) tickCostumeScheduler(dt);
       tickMinions(dt);
       if (typeof tickEnemySequence === "function") tickEnemySequence(dt);
+      if (typeof tickHazards === "function") tickHazards(dt);
+      if (typeof tickGuide === "function") tickGuide(dt);
+      if (typeof tickBossLegend === "function") tickBossLegend(dt);
     }
     if (tempWep) tickTempWep(dt);
     if (state === "play" || (state === "boss" && bossIntro <= 0)) {
@@ -5528,6 +6180,7 @@ function drawFig(c, x, y, rot, scale, cut) {
           continue;
         }
         it.y += it.vy * dt;
+        if (it.vx) { it.x += it.vx * dt; it.vx *= Math.max(0, 1 - 1.2 * dt); }
         it.rot += it.rotv * dt;
         it.x += Math.sin((decorT + it.phase) * it.sway) * 18 * dt;
         if (currentCostume === "bikini") {
@@ -5625,7 +6278,9 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (state === "play" && typeof drawTwistOverlays === "function") drawTwistOverlays();
       if (typeof drawMinions === "function") drawMinions();
       if (typeof drawMinionWarn === "function") drawMinionWarn();
+      if (typeof drawHazards === "function") drawHazards();
     }
+    if (state === "boss" && typeof drawHazards === "function") drawHazards();
 
     var roar = state === "boss" ? (bossRoarT > 0 || bossPhase2 ? 0.7 : 0.3) : 0;
     if (state !== "play") {
@@ -5726,7 +6381,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       }
       if (k === " " || k === "Spacebar") {
         e.preventDefault();
-        if (state === "play" || state === "boss") { audio.ensure(); tryFire(true); }
+        if (state === "play" || state === "boss") { fireHeld = 1; audio.ensure(); tryFire(true); }
         else if (state === "win") { audio.ensure(); nextLevel(); }
         else { audio.ensure(); startGame(); }
       }
@@ -5744,6 +6399,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       var k = e.key;
       if (k === "ArrowLeft" || k === "a" || k === "A") keys.left = false;
       if (k === "ArrowRight" || k === "d" || k === "D") keys.right = false;
+      if (k === " " || k === "Spacebar") fireHeld = 0;
     });
 
     function ptrPos(e) {
@@ -5752,7 +6408,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       return src.clientX - rect.left;
     }
     function isUi(el) {
-      return !!(el && el.closest && el.closest("#mute, #btn, #btn2, #bookBtn, #book, #bookClose, #diffs, #pads, #overlay, #atkBtn, #atkCallout, #ultBtn, #tempWep"));
+      return !!(el && el.closest && el.closest("#mute, #btn, #btn2, #bookBtn, #book, #bookClose, #diffs, #pads, #overlay, #atkBtn, #atkCallout, #ultBtn, #tempWep, #guideCard, #guideSkip, #guideReplay, #enemyIntro"));
     }
     function isTouchEvt(e) {
       return !!(e && (e.type.indexOf("touch") === 0 || e.pointerType === "touch" || (e.touches && e.touches.length)));
@@ -5766,8 +6422,7 @@ function drawFig(c, x, y, rot, scale, cut) {
         paintAtkBtn();
       }
       if (state === "play" || state === "boss") {
-        /* On touch, only the 出拳 button (and desktop click / space) attacks. */
-        if (!isTouchEvt(e) && !(touchMode && Date.now() - lastTouchAt < 800)) tryFire(true);
+        /* Attacks are only Space / the 攻擊 button — never auto and not via canvas drag. */
       }
       if (state !== "play" && state !== "boss") return;
       pointerDown = true;
@@ -5824,12 +6479,14 @@ function drawFig(c, x, y, rot, scale, cut) {
           lastTouchAt = Date.now();
         }
         atkBtn.classList.add("held");
+        fireHeld = 1;
         tryFire(true);
       }
       function release(e) {
         if (e && e.cancelable) e.preventDefault();
         if (e) e.stopPropagation();
         atkBtn.classList.remove("held");
+        fireHeld = 0;
       }
       atkBtn.addEventListener("touchstart", press, { passive: false });
       atkBtn.addEventListener("touchend", release, { passive: false });
@@ -5847,6 +6504,10 @@ function drawFig(c, x, y, rot, scale, cut) {
       });
     }
     bindAtkBtn();
+    var gs = document.getElementById("guideSkip");
+    if (gs) gs.addEventListener("click", function (e) { e.stopPropagation(); if (typeof skipTutorial === "function") skipTutorial(); });
+    var gr = document.getElementById("guideReplay");
+    if (gr) gr.addEventListener("click", function (e) { e.stopPropagation(); if (typeof replayTutorial === "function") replayTutorial(); });
     if (ultBtn) {
       function ultPress(e) {
         audio.ensure();
@@ -5925,6 +6586,8 @@ function drawFig(c, x, y, rot, scale, cut) {
     };
   };
   window.__startDiff = function (d) {
+    window.__skipTutorial = true;
+    previewFreeze = 0;
     difficulty = d;
     if (typeof paintDiff === "function") paintDiff();
     startGame();
@@ -5935,6 +6598,31 @@ function drawFig(c, x, y, rot, scale, cut) {
     return window.__gameSnap();
   };
   window.__preview = function (kind, opts) {
+    window.__skipTutorial = true;
+    previewFreeze = 0;
+    function prepPreview() {
+      if (kind !== "mobile-layout") touchMode = false;
+      else touchMode = true;
+      if (typeof guide !== "undefined") { guide.on = 0; guide.force = 0; }
+      if (typeof hideGuideCard === "function") hideGuideCard();
+      if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+      var leg = document.getElementById("bossLegend");
+      if (leg) leg.classList.remove("show");
+      bossLegendT = 0;
+      if (atkCallout) atkCallout.classList.remove("show");
+    }
+    function lockPreview() {
+      if (kind !== "intro-banner" && typeof hideEnemyIntro === "function") hideEnemyIntro();
+      introT = (kind === "intro-banner") ? Math.max(introT, 1.2) : 0;
+      if (typeof paintGuideCard === "function") paintGuideCard();
+      if (typeof paintHud === "function") paintHud();
+      if (typeof paintWeaponHud === "function") paintWeaponHud();
+      if (typeof paintAtkBtn === "function") paintAtkBtn();
+      if (typeof paintUltHud === "function") paintUltHud();
+      if (typeof paintCooldown === "function") paintCooldown();
+      if (typeof placePlayer === "function") placePlayer();
+      previewFreeze = 1;
+    }
     opts = opts || {};
     var id = opts.costume || currentCostume || "cinderella";
     function wear(cid) {
@@ -6249,6 +6937,166 @@ function drawFig(c, x, y, rot, scale, cut) {
       paintAtkBtn();
       return window.__gameSnap();
     }
+    if (kind === "tut-1" || kind === "tut-2" || kind === "tut-3" || kind === "tut-4" || kind === "tut-5" || kind === "tut-6") {
+      prepPreview();
+      difficulty = "medium"; startGame();
+      guide.force = 0; guide.on = 1; enemyQueue = []; nextEnemyT = 99;
+      var ts = { "tut-1": 0, "tut-2": 1, "tut-3": 2, "tut-4": 3, "tut-5": 4, "tut-6": 5 }[kind];
+      guide.step = ts; guide.t = 0.2;
+      minions = []; items = []; hazards = []; floaters = [];
+      if (ts === 0) {
+        growth = 8; player.x = cssW * 0.42; placePlayer();
+        items = [
+          { type: "banana", x: cssW * 0.32, y: cssH * 0.46, vy: 40, rot: 0, rotv: 0.3, phase: 0, variant: 0, scale: 1.15, sway: 0, homing: false },
+          { type: "banana", x: cssW * 0.50, y: cssH * 0.38, vy: 40, rot: 0.2, rotv: 0.3, phase: 1, variant: 0, scale: 1.15, sway: 0, homing: false },
+          { type: "banana", x: cssW * 0.66, y: cssH * 0.50, vy: 40, rot: -0.2, rotv: 0.3, phase: 2, variant: 0, scale: 1.15, sway: 0, homing: false }
+        ];
+      }
+      if (ts === 1) {
+        growth = 6; player.x = cssW * 0.28; placePlayer();
+        spawnMinion("A", "monkey");
+        if (minions[0]) { minions[0].x = cssW * 0.72; minions[0].y = floorY(); minions[0].state = "telegraph"; minions[0].t = 0.4; minions[0].warnLabel = "太小了，快躲！"; minions[0].warnX = cssW * 0.72; }
+      }
+      if (ts === 2) {
+        growth = 40; currentCostume = null; player.x = cssW * 0.30; placePlayer();
+        spawnMinion("A", "monkey");
+        if (minions[0]) { minions[0].x = cssW * 0.70; minions[0].y = floorY(); minions[0].state = "chase"; minions[0].face = -1; }
+        punchT = 0.15;
+      }
+      if (ts === 3) {
+        growth = 40; player.x = cssW * 0.30; placePlayer();
+        items = [{ type: "minionWep", wep: "sling", x: cssW * 0.58, y: cssH * 0.58, vy: 0, rot: 0.2, rotv: 0, phase: 0, variant: 0, scale: 1.3, sway: 0, homing: false }];
+        floater(cssW * 0.58, cssH * 0.50, "掉落武器：堅果彈弓", "#FFE36A", 22);
+      }
+      if (ts === 4) {
+        growth = 40; player.x = cssW * 0.28; placePlayer();
+        spawnMinion("A", "monkey");
+        if (minions[0]) { minions[0].x = cssW * 0.62; minions[0].y = floorY(); minions[0].state = "steal"; minions[0].face = -1; }
+        floater(cssW * 0.50, cssH * 0.42, "香蕉被搶走了！", "#FFB0A0", 22);
+        spawnRockAt(cssW * 0.78, false);
+        floater(cssW * 0.78, cssH * 0.62, "擋路了！", "#FFD0A0", 20);
+      }
+      if (ts === 5) {
+        growth = 88; startBoss(); bossIntro = 0; showBossLegend(8);
+        bossAtk.phase = "telegraph"; bossAtk.kind = "slam"; bossAtk.zones = [{ type: "circle", x: cssW * 0.38, r: 72 }];
+        monster.x = cssW * 0.38; monster.y = floorY();
+        player.x = cssW * 0.80; placePlayer();
+      }
+      paintGuideCard(); lockPreview();
+      return window.__gameSnap();
+    }
+    if (kind === "badge-can" || kind === "badge-cant") {
+      prepPreview();
+      difficulty = "medium"; startGame();
+      if (kind === "badge-cant") { growth = 8; spawnMinion("A", "monkey"); }
+      else { growth = 40; spawnMinion("A", "monkey"); }
+      minions[0].x = cssW * 0.70; minions[0].y = floorY(); minions[0].state = "idle";
+      player.x = cssW * 0.28; placePlayer();
+      floaters = []; lockPreview();
+      return window.__gameSnap();
+    }
+    if (kind === "intro-banner") {
+      prepPreview();
+      difficulty = "medium"; startGame(); growth = 40;
+      seenIntro = {}; spawnMinion("A", "monkey");
+      showEnemyIntro("monkey"); introT = 1.5;
+      minions[0].x = cssW * 0.70; minions[0].y = floorY(); minions[0].state = "enter";
+      player.x = cssW * 0.28; placePlayer();
+      floaters = []; lockPreview();
+      return window.__gameSnap();
+    }
+    if (kind === "popups") {
+      prepPreview();
+      difficulty = "hard"; startGame(); growth = 40; score = 80;
+      player.x = cssW * 0.5; placePlayer(); minions = [];
+      floaters = [];
+      floater(player.x, player.y - spriteH() * 0.95, "-18 被撞到！", "#FF8A8A", 26);
+      floater(player.x - 20, player.y - spriteH() * 1.28, "香蕉被搶走了！", "#FFB0A0", 22);
+      floater(player.x + 10, player.y - spriteH() * 0.55, "打不動！先長大", "#FFD0A0", 24);
+      floater(cssW * 0.5, cssH * 0.36, "掉落武器：堅果彈弓", "#FFE36A", 22);
+      lockPreview();
+      return window.__gameSnap();
+    }
+    if (kind === "mobile-layout") {
+      prepPreview();
+      touchMode = true; difficulty = "medium"; startGame();
+      growth = 88; currentCostume = "pink_idol"; collected.pink_idol = 1;
+      startBoss(); bossIntro = 0; bossLegendT = 8; showBossLegend(8);
+      weaponCd = 0.18; weaponCdMax = 0.30; ultMeter = ULT_MAX;
+      monster.x = cssW * 0.34; player.x = cssW * 0.78; placePlayer();
+      floaters = []; lockPreview();
+      if (atkCallout) atkCallout.classList.remove("show");
+      paintAtkBtn(); paintUltHud(); paintCooldown();
+      return window.__gameSnap();
+    }
+    if (kind === "disrupt-badger") {
+      prepPreview();
+      difficulty = "hard"; startGame(); growth = 70;
+      spawnMinion("B", "honey_badger");
+      minions[0].x = cssW * 0.26; minions[0].y = floorY(); minions[0].state = "dig"; minions[0].t = 0.15;
+      minions[0].digX = cssW * 0.55; minions[0].warnX = cssW * 0.55; minions[0].warnLabel = "丟石頭！";
+      spawnRockAt(cssW * 0.55, false);
+      player.x = cssW * 0.80; placePlayer();
+      floaters = []; floater(cssW * 0.55, cssH * 0.62, "擋路了！", "#FFD0A0", 24);
+      lockPreview();
+      return window.__gameSnap();
+    }
+    if (kind === "disrupt-croc") {
+      prepPreview();
+      difficulty = "hard"; startGame(); growth = 70;
+      spawnMinion("B", "crocodile");
+      minions[0].x = cssW * 0.26; minions[0].y = floorY(); minions[0].state = "chase";
+      spawnPuddleAt(cssW * 0.58);
+      player.x = cssW * 0.58; placePlayer(); puddleSlowT = 1;
+      floaters = []; floater(cssW * 0.58, cssH * 0.55, "踩到水窪，變慢了！", "#7EC8FF", 24);
+      lockPreview();
+      return window.__gameSnap();
+    }
+    if (kind === "disrupt-boss-log" || kind === "disrupt-boss-quake") {
+      prepPreview();
+      difficulty = "hard"; startGame(); growth = GROWTH_MAX; startBoss(); bossIntro = 0;
+      currentCostume = "snow_prince"; collected.snow_prince = 1;
+      monster.x = cssW * 0.30; monster.y = floorY() - (kind === "disrupt-boss-quake" ? 80 : 4);
+      player.x = cssW * 0.82; placePlayer();
+      floaters = [];
+      if (kind === "disrupt-boss-log") {
+        bossAtk.phase = "telegraph"; bossAtk.kind = "log"; bossAtk.zones = [{ type: "circle", x: cssW * 0.58, r: 40, log: 1 }];
+        hazards = [];
+        spawnHazard({ type: "fallLog", x: cssW * 0.58, y: cssH * 0.40, vy: 0, r: 36, w: 70, dur: 3 });
+        floater(cssW * 0.58, cssH * 0.34, "木頭砸下來！", "#FFD0A0", 22);
+      } else {
+        showBossLegend(8);
+        bossAtk.phase = "act"; bossAtk.kind = "slam"; bossAtk.zones = [{ type: "circle", x: cssW * 0.40, r: 72 }];
+        triggerQuake();
+        items = [{ type: "banana", x: cssW * 0.62, y: cssH * 0.36, vy: 80, vx: 140, rot: 0.4, rotv: 2, phase: 0, variant: 0, scale: 1.2, sway: 2, homing: false }];
+      }
+      lockPreview(); paintWeaponHud();
+      return window.__gameSnap();
+    }
+    if (kind === "disrupt-snake-coil") {
+      prepPreview();
+      difficulty = "medium"; startGame(); growth = 40;
+      spawnMinion("A", "snake");
+      minions[0].x = cssW * 0.62; minions[0].y = floorY(); minions[0].state = "coilBlock"; minions[0].t = 0.1;
+      var fr = { type: "banana", x: cssW * 0.62, y: floorY() - 42, vy: 0, rot: 0, rotv: 0, phase: 0, variant: 0, scale: 1.15, sway: 0, homing: false, locked: 1 };
+      items = [fr];
+      hazards = []; spawnSnakeCoil(cssW * 0.62, fr);
+      player.x = cssW * 0.26; placePlayer();
+      floaters = [];
+      lockPreview();
+      return window.__gameSnap();
+    }
+    if (kind === "disrupt-leopard-swat") {
+      prepPreview();
+      difficulty = "hard"; startGame(); growth = 70;
+      spawnMinion("B", "leopard");
+      minions[0].x = cssW * 0.48; minions[0].y = floorY(); minions[0].state = "chase"; minions[0].face = 1;
+      items = [{ type: "banana", x: cssW * 0.62, y: cssH * 0.42, vy: 20, vx: 180, rot: 0.5, rotv: 2, phase: 0, variant: 0, scale: 1.2, sway: 2, homing: false }];
+      player.x = cssW * 0.24; placePlayer();
+      floaters = []; floater(cssW * 0.58, cssH * 0.34, "香蕉被拍飛了！", "#FFD0A0", 22);
+      lockPreview();
+      return window.__gameSnap();
+    }
     if (kind === "minion-air") {
       difficulty = "medium"; startGame();
       growth = 70; currentCostume = "sailor_dress"; collected.sailor_dress = 1;
@@ -6324,12 +7172,16 @@ function drawFig(c, x, y, rot, scale, cut) {
     return window.__gameSnap();
   };
   window.__runBossFight = function (diff, seconds) {
+    window.__skipTutorial = true;
+    previewFreeze = 0;
     difficulty = diff || "medium";
     startGame();
     growth = GROWTH_MAX;
+    currentCostume = "snow_prince"; collected.snow_prince = 1;
     startBoss();
     bossIntro = 0;
     weaponCd = 0;
+    fireHeld = 1;
     var step = 1 / 20;
     var acc = 0;
     seconds = seconds || 120;
@@ -6345,7 +7197,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       }
       if (playerStunT <= 0 && !(ultFX && ultFX.on)) {
         if (ultMeter >= ULT_MAX) tryUlt();
-        else if (weaponCd <= 0 && (bossTiredT > 0 || (acc * 20) % 9 < 1)) tryFire(true);
+        else tryFire(true);
       }
       update(step);
       acc += step;
@@ -6362,6 +7214,8 @@ function drawFig(c, x, y, rot, scale, cut) {
     };
   };
   window.__runEasyFull = function (seconds) {
+    window.__skipTutorial = true;
+    previewFreeze = 0;
     rottenSpawned = 0;
     difficulty = "easy";
     startGame();
@@ -6388,10 +7242,10 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (state === "play" && !currentCostume && growth >= 20) {
         currentCostume = "sailor_dress"; collected.sailor_dress = 1;
       }
-      if (state === "play" && stageIdx() >= 1 && weaponCd <= 0 && currentCostume && !(ultFX && ultFX.on)) tryFire(true);
+      if (state === "play" && stageIdx() >= 1 && currentCostume && !(ultFX && ultFX.on)) tryFire(true);
       if (state === "boss" && playerStunT <= 0 && !(ultFX && ultFX.on)) {
         if (ultMeter >= ULT_MAX) tryUlt();
-        else if (weaponCd <= 0 && (bossTiredT > 0 || (acc * 20) % 9 < 1)) tryFire(true);
+        else tryFire(true);
       }
       update(step);
       acc += step;
@@ -6404,7 +7258,43 @@ function drawFig(c, x, y, rot, scale, cut) {
     };
   };
   window.__rottenSpawned = function () { return rottenSpawned || 0; };
+  window.__qaGuide = function () {
+    window.__skipTutorial = true;
+    previewFreeze = 0;
+    var out = {};
+    /* no auto fire: start play with costume, wait, weaponCd stays 0 and no shots */
+    difficulty = "medium"; startGame();
+    growth = 40; currentCostume = "snow_prince"; collected.snow_prince = 1;
+    weaponCd = 0; shots = []; fireHeld = 0;
+    var i; for (i = 0; i < 20; i++) update(1/20);
+    out.autoShots = shots.length;
+    out.weaponCd = weaponCd;
+    tryFire(true);
+    out.manualFired = shots.length > 0 || punchT > 0 || carriageDash.on;
+    out.weaponCdAfter = +weaponCd.toFixed(2);
+    /* badges */
+    minions = []; spawnMinion("A", "monkey");
+    growth = 8;
+    out.badgeSmall = canFightMinion(minions[0]) === false && needStageLabel(minions[0]);
+    growth = 40;
+    out.badgeMid = canFightMinion(minions[0]) === true;
+    minions = []; spawnMinion("B", "crocodile"); growth = 40;
+    out.badgeB = canFightMinion(minions[0]) === false && needStageLabel(minions[0]) === "需要大花生";
+    growth = 70;
+    out.badgeBBig = canFightMinion(minions[0]) === true;
+    /* hazards medium vs easy */
+    difficulty = "easy"; startGame(); growth = 70;
+    var n0 = hazards.length;
+    spawnRockAt(cssW * 0.5, false); spawnPuddleAt(cssW * 0.4);
+    out.easyHazards = hazards.length - n0;
+    difficulty = "hard"; startGame(); growth = 70;
+    spawnRockAt(cssW * 0.5, false);
+    out.hardHazards = hazards.length;
+    return out;
+  };
   window.__qaPack = function () {
+    window.__skipTutorial = true;
+    previewFreeze = 0;
     var step = 1 / 20, out = {};
     /* sequence */
     difficulty = "medium";
