@@ -163,6 +163,49 @@
     #padL { border-top-right-radius: 16px; }
     #padR { border-top-left-radius: 16px; }
     #pads button:active, #pads button.held { background: rgba(255, 204, 0, 0.45); color: var(--ikea-blue-dark); }
+    #atkBtn {
+      position: absolute;
+      right: calc(10px + var(--safe-r));
+      bottom: calc(var(--pad-h) + var(--safe-b) + 10px);
+      width: 86px; height: 86px; border-radius: 50%;
+      z-index: 8; display: none; pointer-events: auto;
+      appearance: none; border: 3px solid var(--ikea-blue-dark);
+      background: var(--ikea-yellow); color: var(--ikea-blue-dark);
+      font-family: inherit; font-weight: 900; line-height: 1.05;
+      flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+      box-shadow: 0 4px 0 var(--ikea-blue-dark), 0 8px 18px rgba(0,0,0,0.28);
+      touch-action: manipulation; -webkit-user-select: none; user-select: none;
+    }
+    #atkBtn.show { display: flex; }
+    #atkBtn .atk-ico { font-size: 30px; line-height: 1; }
+    #atkBtn .atk-lab { font-size: 16px; letter-spacing: 0.04em; }
+    #atkBtn:active, #atkBtn.held { transform: translateY(2px); box-shadow: 0 2px 0 var(--ikea-blue-dark), 0 4px 10px rgba(0,0,0,0.25); }
+    @keyframes atkPulse {
+      0%, 100% { transform: scale(1); box-shadow: 0 4px 0 var(--ikea-blue-dark), 0 0 0 0 rgba(255, 204, 0, 0.7); }
+      50% { transform: scale(1.08); box-shadow: 0 4px 0 var(--ikea-blue-dark), 0 0 0 18px rgba(255, 204, 0, 0); }
+    }
+    #atkBtn.pulse { animation: atkPulse 0.55s ease-out 3; }
+    #atkCallout {
+      position: absolute;
+      right: calc(10px + var(--safe-r) + 96px);
+      bottom: calc(var(--pad-h) + var(--safe-b) + 28px);
+      z-index: 9; display: none; pointer-events: none;
+      background: var(--ikea-blue); color: #fff;
+      border: 2px solid var(--ikea-yellow); border-radius: 14px;
+      padding: 8px 12px; font-weight: 800; font-size: 15px;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.28); white-space: nowrap;
+    }
+    #atkCallout.show { display: block; animation: atkCallIn 0.25s ease-out; }
+    #atkCallout:after {
+      content: ""; position: absolute; right: -8px; bottom: 18px;
+      border: 8px solid transparent; border-left-color: var(--ikea-yellow); border-right-width: 0;
+    }
+    @keyframes atkCallIn { from { opacity: 0; transform: translateX(8px); } to { opacity: 1; transform: none; } }
+    @media (max-height: 700px) {
+      #atkBtn { width: 72px; height: 72px; }
+      #atkBtn .atk-ico { font-size: 26px; }
+      #atkBtn .atk-lab { font-size: 14px; }
+    }
     @media (max-height: 780px) {
       .howto { font-size: 12px; padding: 7px 10px; line-height: 1.45; margin-bottom: 8px; }
       h1 { font-size: 28px; }
@@ -206,7 +249,7 @@
     <div id="bossWrap">
       <div class="lab">雨林怪獸</div>
       <div class="bar"><i id="bossHp"></i></div>
-      <div id="bossHint">點擊畫面或按住左右鍵移動，點擊出拳！</div>
+      <div id="bossHint">方向鍵移動，空白鍵或點滑鼠出拳！</div>
     </div>
     <div id="combo">連擊 ×2</div>
     <button id="bookBtn" type="button" aria-label="變裝圖鑑" title="變裝圖鑑">衣</button>
@@ -222,8 +265,8 @@
         <div>移動：用<b>手指拖曳</b>花生，或按住螢幕左右底部的方向鍵；電腦可用方向鍵／A D</div>
         <div>黃香蕉 <b>+10</b>，金香蕉 <b>+20</b>，稀有<b>無花果最補 +30</b></div>
         <div>吃到<b>爛香蕉</b>會<b>拉肚子</b>（扣 5 分、變慢），不會扣命</div>
-        <div>長大：<b>小花生 → 中花生 → 大花生 → 超級花生</b>後出拳打怪</div>
-        <div>接住彩色泡泡可<b>變裝</b>，並獲得<b>專屬武器</b>（自動發射，或<b>點擊畫面</b>／按空白鍵）</div>
+        <div>長大：<b>小花生 → 中花生 → 大花生 → 超級花生</b>後打怪（手機按「出拳」鈕；電腦按空白鍵或點滑鼠）</div>
+        <div>接住彩色泡泡可<b>變裝</b>，並獲得<b>專屬武器</b>（自動發射，或按「出拳」鈕／空白鍵）</div>
         <div><b>簡單</b>沒有懲罰道具，判定較寬鬆；危急時<b>莎莎哥哥</b>（IKEA鯊魚）會來幫忙</div>
         <div><b>困難／地獄</b>判定較嚴</div>
         <div><b>地獄</b>：漏接的水果會被怪獸吃掉，讓牠變得更強；爛香蕉可暈眩怪獸</div>
@@ -246,6 +289,8 @@
       <div id="bookGrid"></div>
       <button id="bookClose" type="button">關閉</button>
     </div>
+    <div id="atkCallout" aria-hidden="true">按這裡出拳！</div>
+    <button id="atkBtn" type="button" aria-label="出拳"><span class="atk-ico">👊</span><span class="atk-lab">出拳</span></button>
     <div id="pads" aria-hidden="true">
       <button type="button" id="padL" aria-label="向左移動">◀</button>
       <button type="button" id="padR" aria-label="向右移動">▶</button>
@@ -321,6 +366,9 @@
   var pads = document.getElementById("pads");
   var padL = document.getElementById("padL");
   var padR = document.getElementById("padR");
+  var atkBtn = document.getElementById("atkBtn");
+  var atkCallout = document.getElementById("atkCallout");
+  var bossHintEl = document.getElementById("bossHint");
 
   var cssW = 0, cssH = 0, dpr = 1;
   var state = "start";
@@ -335,6 +383,14 @@
   var keys = { left: false, right: false };
   var keyVel = 0;
   var pointerDown = false, targetX = 0;
+  var lastTouchAt = 0, atkCalloutT = 0;
+  var touchMode = (function () {
+    try {
+      if (window.matchMedia && window.matchMedia("(pointer: coarse)").matches) return true;
+    } catch (e) {}
+    return !!(navigator.maxTouchPoints && navigator.maxTouchPoints > 0);
+  })();
+
   var lastT = 0, decorT = 0;
   var collected = {};
   var currentCostume = null;
@@ -1401,6 +1457,44 @@
       bookGrid.appendChild(cell);
     });
   }
+  function isTouchUi() { return !!touchMode; }
+  function paintBossHint() {
+    if (!bossHintEl) return;
+    bossHintEl.textContent = isTouchUi()
+      ? "拖曳或按箭頭移動，按「出拳」打怪獸！"
+      : "方向鍵移動，空白鍵或點滑鼠出拳！";
+  }
+  function shouldShowAtkBtn() {
+    if (!isTouchUi()) return false;
+    if (state === "boss") return true;
+    if (state === "play" && currentCostume && WEAPON_DEFS[currentCostume]) return true;
+    return false;
+  }
+  function paintAtkBtn() {
+    if (!atkBtn) return;
+    if (shouldShowAtkBtn()) atkBtn.classList.add("show");
+    else {
+      atkBtn.classList.remove("show");
+      atkBtn.classList.remove("pulse");
+      if (atkCallout) atkCallout.classList.remove("show");
+    }
+    paintBossHint();
+  }
+  function showAtkCallout() {
+    if (!atkCallout || !isTouchUi() || !shouldShowAtkBtn()) return;
+    atkCallout.classList.add("show");
+    atkCalloutT = 2;
+  }
+  window.__bossInfo = function () {
+    return {
+      state: state, bossHp: bossHp, bossMax: bossMax, bossIntro: bossIntro,
+      playerX: player.x, cssW: cssW, cssH: cssH, touchMode: touchMode,
+      atkShow: !!(atkBtn && atkBtn.classList.contains("show")),
+      calloutShow: !!(atkCallout && atkCallout.classList.contains("show")),
+      hint: bossHintEl ? bossHintEl.textContent : "",
+      costume: currentCostume || ""
+    };
+  };
   function paintWeaponHud() {
     if (currentCostume && WEAPON_DEFS[currentCostume] && (state === "play" || state === "boss")) {
       wpnHud.classList.add("show");
@@ -1408,6 +1502,7 @@
       if (weaponImgs[currentCostume]) wpnIcon.src = weaponImgs[currentCostume].src;
       else if (qImgs[currentCostume]) wpnIcon.src = qImgs[currentCostume].src;
     } else wpnHud.classList.remove("show");
+    paintAtkBtn();
   }
 
   function burst(x, y, color, n, kind) {
@@ -1688,6 +1783,13 @@
     floater(cssW * 0.5, cssH * 0.36, "超級花生，出擊！", "#FFCC00", 30);
     paintHud();
     paintWeaponHud();
+    paintAtkBtn();
+    if (atkBtn && isTouchUi()) {
+      atkBtn.classList.remove("pulse");
+      void atkBtn.offsetWidth;
+      atkBtn.classList.add("pulse");
+      showAtkCallout();
+    }
   }
 
   function doPunch() {
@@ -2182,6 +2284,7 @@
     player.x = cssW * 0.5;
     currentCostume = null;
     placePlayer();
+    paintAtkBtn();
   }
   function updateMonster(dt) {
     var floor = floorY();
@@ -2259,6 +2362,10 @@
     if (tummyT > 0) tummyT -= dt;
     if (punchT > 0) punchT -= dt;
     if (punchCd > 0) punchCd -= dt;
+    if (atkCalloutT > 0) {
+      atkCalloutT -= dt;
+      if (atkCalloutT <= 0 && atkCallout) atkCallout.classList.remove("show");
+    }
     if (weaponCd > 0) weaponCd -= dt;
     if (hurtT > 0) hurtT -= dt;
     if (shake > 0) shake -= dt;
@@ -2508,13 +2615,22 @@
       return src.clientX - rect.left;
     }
     function isUi(el) {
-      return !!(el && el.closest && el.closest("#mute, #btn, #btn2, #bookBtn, #book, #bookClose, #diffs, #pads, #overlay"));
+      return !!(el && el.closest && el.closest("#mute, #btn, #btn2, #bookBtn, #book, #bookClose, #diffs, #pads, #overlay, #atkBtn, #atkCallout"));
+    }
+    function isTouchEvt(e) {
+      return !!(e && (e.type.indexOf("touch") === 0 || e.pointerType === "touch" || (e.touches && e.touches.length)));
     }
     function down(e) {
       audio.ensure();
       if (isUi(e.target)) return;
+      if (isTouchEvt(e)) {
+        touchMode = true;
+        lastTouchAt = Date.now();
+        paintAtkBtn();
+      }
       if (state === "play" || state === "boss") {
-        tryFire(true);
+        /* On touch, only the 出拳 button (and desktop click / space) attacks. */
+        if (!isTouchEvt(e) && !(touchMode && Date.now() - lastTouchAt < 800)) tryFire(true);
       }
       if (state !== "play" && state !== "boss") return;
       pointerDown = true;
@@ -2559,6 +2675,42 @@
     }
     bindPad(padL, "left");
     bindPad(padR, "right");
+
+    function bindAtkBtn() {
+      if (!atkBtn) return;
+      function press(e) {
+        audio.ensure();
+        if (e && e.cancelable) e.preventDefault();
+        if (e) e.stopPropagation();
+        if (isTouchEvt(e) || (e && e.type.indexOf("touch") === 0)) {
+          touchMode = true;
+          lastTouchAt = Date.now();
+        }
+        atkBtn.classList.add("held");
+        tryFire(true);
+      }
+      function release(e) {
+        if (e && e.cancelable) e.preventDefault();
+        if (e) e.stopPropagation();
+        atkBtn.classList.remove("held");
+      }
+      atkBtn.addEventListener("touchstart", press, { passive: false });
+      atkBtn.addEventListener("touchend", release, { passive: false });
+      atkBtn.addEventListener("touchcancel", release);
+      atkBtn.addEventListener("mousedown", press);
+      atkBtn.addEventListener("mouseup", release);
+      atkBtn.addEventListener("mouseleave", release);
+      atkBtn.addEventListener("click", function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        /* Ghost click after touchstart already fired; skip if recent touch. */
+        if (Date.now() - lastTouchAt < 800) return;
+        audio.ensure();
+        tryFire(true);
+      });
+    }
+    bindAtkBtn();
+    paintBossHint();
 
     /* Unlock WebAudio on the first user gesture (required on iOS). */
     function unlockAudio() { audio.ensure(); }
@@ -2697,6 +2849,27 @@
       shark.x = monster.x - 40; shark.y = monster.y - 80 * monster.sc;
       return;
     }
+    if (shot === "boss") {
+      difficulty = params.get("diff") || difficulty || "medium";
+      paintDiff();
+      startGame();
+      score = 400; combo = 0; threat = 20; timeAlive = 80; level = 1;
+      growth = 95;
+      var cWant = params.get("costume") || "";
+      if (cWant && cWant !== "none") { currentCostume = cWant; collected[cWant] = 1; }
+      spawnAcc = 99;
+      items = [];
+      player.x = cssW * 0.5;
+      startBoss();
+      if (params.get("skipIntro") === "1") bossIntro = 0;
+      if (params.get("touch") !== "0") touchMode = true;
+      placePlayer();
+      paintHud();
+      paintWeaponHud();
+      paintAtkBtn();
+      return;
+    }
+
     var stageMap = { small: 10, mid: 40, medium: 40, big: 64, large: 64, super: 95 };
     var growthSet = null;
     if (params.get("growth") != null && params.get("growth") !== "") {
