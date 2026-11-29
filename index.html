@@ -230,7 +230,7 @@
     #ultBtn {
       position: absolute;
       right: calc(10px + var(--safe-r) + 104px);
-      bottom: calc(var(--pad-h) + var(--safe-b) + 16px);
+      bottom: calc(var(--pad-h) + var(--safe-b) + 22px);
       width: 80px; height: 80px; border-radius: 50%;
       z-index: 8; display: none; pointer-events: auto;
       appearance: none; border: 3px solid #6A2000;
@@ -268,7 +268,7 @@
     #costumeBanner .cb-wpn { font-size: 14px; font-weight: 800; margin-top: 2px; }
     #costumeBanner .cb-fx, #costumeBanner .cb-twist { font-size: 12px; margin-top: 2px; color: #F4EED8; }
     #pads {
-      position: absolute; left: 0; right: 0; bottom: 0; z-index: 7;
+      position: absolute; left: 0; right: 0; bottom: 0; z-index: 11;
       display: none; pointer-events: none;
       height: calc(var(--pad-h) + var(--safe-b));
       padding: 0 8px var(--safe-b) 8px;
@@ -290,10 +290,11 @@
     #padL { border-top-right-radius: 16px; }
     #padR { border-top-left-radius: 16px; }
     #pads button:active, #pads button.held { background: rgba(255, 204, 0, 0.4); color: var(--ikea-blue-dark); }
+    #padL, #padR { position: relative; z-index: 12; }
     #atkBtn {
       position: absolute;
       right: calc(10px + var(--safe-r));
-      bottom: calc(var(--pad-h) + var(--safe-b) + 10px);
+      bottom: calc(var(--pad-h) + var(--safe-b) + 18px);
       width: 96px; height: 96px; border-radius: 50%;
       z-index: 8; display: none; pointer-events: auto;
       appearance: none; border: 3px solid var(--ikea-blue-dark);
@@ -582,12 +583,29 @@
   var lastEatKind = "banana";
   var spritesReady = false;
 
+  function warmImage(im) {
+    if (!im) return;
+    try { if (im.decode) im.decode().catch(function () {}); } catch (e1) {}
+    try {
+      if (im.naturalWidth) {
+        var c = document.createElement("canvas");
+        c.width = Math.min(64, im.naturalWidth);
+        c.height = Math.min(64, im.naturalHeight);
+        c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
+      }
+    } catch (e2) {}
+  }
   function loadImgs(data, dest, done) {
     var keys = Object.keys(data), n = keys.length, left = n;
     if (!n) { if (done) done(); return; }
     keys.forEach(function (k) {
       var im = new Image();
-      im.onload = im.onerror = function () { dest[k] = im; if (--left <= 0 && done) done(); };
+      im.onload = function () {
+        dest[k] = im;
+        warmImage(im);
+        if (--left <= 0 && done) done();
+      };
+      im.onerror = function () { dest[k] = im; if (--left <= 0 && done) done(); };
       im.src = data[k];
     });
   }
@@ -875,17 +893,26 @@
     if (state === "start" || state === "over" || state === "win") s *= 1.15;
     return s;
   }
+  function playerEdgeMargin() {
+    /* Always leave a walkable span to both edges; never eat the right half of the screen. */
+    var m = 32 + 24 * Math.min(1.2, (typeof bodyScale === "function" ? bodyScale() : 1));
+    var cap = Math.max(32, cssW * 0.13);
+    return Math.min(m, cap);
+  }
   function placePlayer() {
-    var m = 70 * bodyScale();
+    var m = playerEdgeMargin();
     var h = spriteH();
     var headMin = playTop() + 8;
+    var floor = floorY() - 4;
     if (state === "start" || state === "over" || state === "win") {
-      var feetPref = Math.min(floorY() - 4, cssH * 0.50);
-      player.y = clamp(feetPref, headMin + h, floorY() - 4);
+      var feetPref = Math.min(floor, cssH * 0.50);
+      var lo = Math.min(headMin + h, floor);
+      player.y = clamp(feetPref, lo, floor);
     } else {
-      /* Feet stay on the painted ground; height cap keeps the head under the HUD. */
-      player.y = floorY() - 4;
+      /* Feet stay on the painted ground. */
+      player.y = floor;
     }
+    if (player.y > floor) player.y = floor;
     player.x = clamp(player.x, m, cssW - m);
     window.__fitInfo = {
       cssW: cssW, cssH: cssH, state: state,
@@ -2707,7 +2734,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     spawnImpact(x, y, "#FFFFFF");
     spawnImpact(x, y, col);
     shake = Math.max(shake, 0.42);
-    hitStopT = 0.072;
+    hitStopT = 0.04;
     hitFlashT = 0.12;
     bossHitT = Math.max(bossHitT, 0.16);
     if (dmgText) floater(x, y - 22, dmgText, "#FFF", 28);
@@ -2733,7 +2760,6 @@ function drawFig(c, x, y, rot, scale, cut) {
   function cardFamily(step) {
     if (step === 1) return "too_small";
     if (step === 2) return "can_fight";
-    if (step === 3) return "weapon";
     if (step === 5) return "boss";
     return "";
   }
@@ -3328,7 +3354,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (it.mold && difficulty !== "easy") {
       gained = Math.max(1, Math.round(gained * 0.5));
       gAdd = Math.max(0, Math.floor(gAdd * 0.5));
-      floater(mouthPos().x, mouthPos().y - 58, "香蕉發霉了！", "#C8E06A", 20);
+      floater(mouthPos().x, mouthPos().y - 58, "發霉了，只有一半！", "#C8E06A", 20);
     }
     score += gained;
     addGrowth(gAdd);
@@ -3644,9 +3670,26 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
   function moldifyFruit(it) {
     if (!it || it.type === "rotten" || it.type === "allen" || it.type === "costume") return;
+    if (it.mold) return;
     it.mold = 1;
+    it.flyCloud = 1.8;
+    window.__moldCount = (window.__moldCount || 0) + 1;
   }
-  /* GUIDE_V3 */ /* GUIDE_V3_QA2 */
+  function pickMoldFruit() {
+    var best = null, bestD = 1e9, i, it, d, dx, dy;
+    for (i = 0; i < items.length; i++) {
+      it = items[i];
+      if (!it || it.mold || it.locked) continue;
+      if (it.type !== "banana" && it.type !== "golden" && it.type !== "fig") continue;
+      if (it.y > floorY() - 12) continue;
+      dx = it.x - (typeof player !== "undefined" ? player.x : it.x);
+      dy = it.y - playTop();
+      d = dx * dx * 0.35 + dy * dy;
+      if (d < bestD) { bestD = d; best = it; }
+    }
+    return best;
+  }
+  /* GUIDE_V3 */ /* GUIDE_V3_QA2 */ /* GUIDE_V3_DROP */ /* GUIDE_V3_FIX2 */
   var TUTORIAL_KEY = "huashengBananaV3TutorialDone";
   var guide = { on: 0, step: 0, force: 0, moved: 0, ate: 0, startX: 0, t: 0, dodged: 0, hit: 0, picked: 0, disrupt: 0, bossDodge: 0 };
   var seenIntro = {};
@@ -3728,6 +3771,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     spawnAcc = 99;
     paintGuideCard();
     paintHud(); paintAtkBtn(); paintWeaponHud();
+    if (typeof placePlayer === "function") placePlayer();
     spawnGuideBananas();
   }
   function spawnGuideBananas() {
@@ -3742,11 +3786,22 @@ function drawFig(c, x, y, rot, scale, cut) {
     guide.on = 0;
     hideGuideCard();
     hideEnemyIntro();
-    hazards = [];
-    minions = []; items = [];
+    var leg = document.getElementById("bossLegend");
+    if (leg) { leg.classList.remove("show"); }
+    bossLegendT = 0;
+    hazards = []; minions = []; items = [];
+    pointerDown = false; fireHeld = 0;
+    keys.left = false; keys.right = false; keyVel = 0;
+    playerKbX = 0; playerIFrameT = 0; playerStunT = 0;
+    puddleSlowT = 0; quakeT = 0; punchT = 0;
+    if (typeof carriageDash !== "undefined") carriageDash.on = false;
+    if (typeof resetBossFight === "function") resetBossFight();
     resetPlay(false);
+    state = "play";
+    placePlayer();
     floater(cssW * 0.5, cssH * 0.32, skipped ? "已跳過教學，開始冒險！" : "教學完成！開始冒險！", "#FFE36A", 26);
     paintAtkBtn();
+    paintHud();
   }
   function skipTutorial() { finishTutorial(true); }
   function replayTutorial() {
@@ -3899,6 +3954,54 @@ function drawFig(c, x, y, rot, scale, cut) {
       ctx.font = "800 11px PingFang TC, Microsoft JhengHei, sans-serif";
       ctx.fillStyle = "#FFE36A";
       ctx.fillText(sub, x, ry + 28);
+    }
+    ctx.restore();
+  }
+  function drawMinionHpBar(mn, sprH) {
+    if (!mn || mn.state === "dead") return;
+    var can = typeof canFightMinion === "function" ? canFightMinion(mn) : true;
+    var badgeH = can ? 22 : 34;
+    var yBadgeBottom = (mn.y - sprH - 10);
+    var w = Math.max(48, Math.min(78, sprH * 0.72));
+    var x = mn.x - w / 2;
+    var y = yBadgeBottom + 3;
+    var bh = 7;
+    var max = Math.max(1, mn.maxHp || mn.hp || 1);
+    var shown = mn.hpShown == null ? mn.hp : mn.hpShown;
+    var frac = clamp(mn.hp / max, 0, 1);
+    var chip = clamp(shown / max, 0, 1);
+    ctx.save();
+    ctx.fillStyle = "rgba(0,0,0,0.45)";
+    if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x - 1, y - 1, w + 2, bh + 2, 3); ctx.fill(); }
+    else ctx.fillRect(x - 1, y - 1, w + 2, bh + 2);
+    if (chip > frac + 0.01) {
+      ctx.fillStyle = "rgba(255,200,80,0.9)";
+      ctx.fillRect(x, y, w * chip, bh);
+    }
+    if (can) {
+      ctx.fillStyle = mn.hurtT > 0 ? "#FFF4A8" : (frac > 0.45 ? "#7DDA6A" : "#FF8A8A");
+    } else {
+      ctx.fillStyle = "rgba(160,160,160,0.85)";
+    }
+    ctx.fillRect(x, y, w * frac, bh);
+    ctx.strokeStyle = can ? "rgba(255,255,255,0.35)" : "rgba(200,200,200,0.4)";
+    ctx.lineWidth = 1;
+    var def = typeof activeWeaponDef === "function" ? activeWeaponDef() : null;
+    var dmg = (def && def.dmg) || 8;
+    var hits = Math.max(1, Math.ceil(max / Math.max(1, dmg)));
+    var segs = Math.min(hits, 14);
+    var i;
+    for (i = 1; i < segs; i++) {
+      var tx = x + w * (i / segs);
+      ctx.beginPath(); ctx.moveTo(tx, y); ctx.lineTo(tx, y + bh); ctx.stroke();
+    }
+    ctx.strokeStyle = can ? "rgba(0,20,0,0.5)" : "rgba(40,40,40,0.5)";
+    ctx.strokeRect(x, y, w, bh);
+    if (!can) {
+      ctx.font = "800 10px PingFang TC, Microsoft JhengHei, sans-serif";
+      ctx.fillStyle = "#FFE36A";
+      ctx.textAlign = "center";
+      ctx.fillText("🔒", mn.x, y + bh + 11);
     }
     ctx.restore();
   }
@@ -4102,8 +4205,8 @@ function drawFig(c, x, y, rot, scale, cut) {
 
 
   var TEMP_WEP_DEFS = {
-    sling: { id: "sling", name: "堅果彈弓", style: "nut", dmg: 10, knock: 7, uses: 5, dur: 14, cd: 0.30, speed: 520, area: 32, icon: "sling" },
-    coco:  { id: "coco",  name: "椰子砲",   style: "coco", dmg: 16, knock: 11, uses: 4, dur: 14, cd: 0.38, speed: 380, area: 52, icon: "coco" }
+    sling: { id: "sling", name: "堅果彈弓", style: "nut", dmg: 10, knock: 7, uses: 5, dur: 14, cd: 0.30, speed: 520, area: 32, icon: "sling", blurb: "射出堅果，快速攻擊！" },
+    coco:  { id: "coco",  name: "椰子砲",   style: "coco", dmg: 16, knock: 11, uses: 4, dur: 14, cd: 0.38, speed: 380, area: 52, icon: "coco", blurb: "發射椰子砲，傷害更高！" }
   };
 
   function stageIdx() { return currentStage().idx; }
@@ -4137,12 +4240,10 @@ function drawFig(c, x, y, rot, scale, cut) {
     var ico = tempWepEl.querySelector(".temp-ico");
     var lab = tempWepEl.querySelector(".temp-lab");
     var meta = tempWepEl.querySelector(".temp-meta");
-    if (ico && minionWpnImgs[tempWep.icon] && minionWpnImgs[tempWep.icon].naturalWidth) {
-      ico.innerHTML = "";
-      var img = minionWpnImgs[tempWep.icon];
-      /* reuse same element? just set background via canvas-less <img> not needed; draw via CSS later. Use data from already loaded Image: */
+    if (ico) {
+      var img = minionWpnImgs[tempWep.icon] || minionWpnImgs.sling || minionWpnImgs.coco || minionWpnImgs.nut;
       if (!ico._img) { ico._img = document.createElement("img"); ico.appendChild(ico._img); }
-      ico._img.src = img.src;
+      if (img && img.src && ico._img.src !== img.src) ico._img.src = img.src;
     }
     if (lab) lab.textContent = tempWep.name;
     if (meta) meta.textContent = "剩 " + Math.max(0, tempWep.uses) + " 次 · " + Math.ceil(Math.max(0, tempWep.t)) + " 秒";
@@ -4152,7 +4253,8 @@ function drawFig(c, x, y, rot, scale, cut) {
     var def = TEMP_WEP_DEFS[id];
     if (!def) return;
     tempWep = { id: def.id, name: def.name, style: def.style, dmg: def.dmg, knock: def.knock, uses: def.uses, t: def.dur, dur: def.dur, cd: def.cd, speed: def.speed, area: def.area, icon: def.icon };
-    floater(player.x, player.y - spriteH() * 0.85, "撿到武器：" + def.name + "！", "#FFE36A", 24);
+    floater(player.x, player.y - spriteH() * 0.95, "撿到：" + def.name + "！", "#FFE36A", 24);
+    if (def.blurb) floater(player.x, player.y - spriteH() * 0.62, def.blurb, "#FFF0B0", 18);
     if (guide && guide.on) guide.picked = 1;
     if (audio.bonus) audio.bonus();
     paintTempWep();
@@ -4236,6 +4338,9 @@ function drawFig(c, x, y, rot, scale, cut) {
       var mn = minions[i];
       if (mn.hurtT > 0) mn.hurtT -= dt;
       if (mn.hitLock > 0) mn.hitLock -= dt;
+      if (mn._poseT > 0) mn._poseT -= dt;
+      if (mn.hpShown == null) mn.hpShown = mn.hp;
+      mn.hpShown += (mn.hp - mn.hpShown) * Math.min(1, 8 * dt);
       if (mn.state === "dead") {
         mn.t -= dt;
         if (mn.t <= 0) minions.splice(i, 1);
@@ -4322,46 +4427,77 @@ function drawFig(c, x, y, rot, scale, cut) {
       mn.y = floor;
       mn.warnX = lerp(mn.warnX || player.x, player.x, clamp(4 * dt, 0, 1));
       if (mn.t <= 0) {
-        mn.state = "lunge"; mn.t = 0.34; mn.vx = mn.face * 300 * mul; mn.vy = -240;
+        mn.state = "lunge";
+        springToLane(mn, 0.38, 980);
         if (audio.minionAtk) audio.minionAtk("monkey");
         burst(mn.x, mn.y - 8, "#C48A4A", 8, "spark");
       }
     } else if (mn.state === "lunge") {
       mn.t -= dt;
-      mn.vy += 980 * dt; mn.x += (mn.vx || 0) * dt; mn.y += mn.vy * dt;
-      if (mn.y >= floor) { mn.y = floor; mn.vy = 0; }
-      if (mn.t <= 0) {
-        mn.state = "chase"; mn.t = 0.55 / freq; mn.vx = 0;
+      var landed = tickSpring(mn, dt, floor);
+      if (landed || (mn.t <= 0 && (mn._airT || 0) > 0.16 && mn.y >= floor - 6)) {
+        mn.y = floor; mn.vy = 0; mn.vx = 0;
+        mn.state = "chase"; mn.t = 0.55 / freq;
         if (guide && guide.on && guide.step === 1 && !guide.hit) guide.dodged = 1;
       }
     }
   }
   function stepFruitFly(mn, dt, mul, wind0, freq, floor) {
-    /* Disruption: hover + infest fruit with mold (cosmetic on easy). Attack: aerial swoop. */
+    /* Disruption: dedicated swoop onto a banana that visibly molds it (medium+; cosmetic-only on easy). Attack: aerial swoop at 花生. */
     var hover = 108 + 18 * Math.sin(decorT * 3.4 + (mn._ph || 0));
     if (mn.state === "enter") { beginEnter(mn, dt, mul, floor, hover); return; }
-    if (mn.state === "chase" || mn.state === "infest") {
-      if (mn.state !== "infest") mn.t -= dt;
+    if (mn.state === "chase") {
+      mn.t -= dt;
       var orbit = Math.sin(decorT * 2.6 + (mn._ph || 0)) * 40;
       mn.x += ((player.x + orbit) - mn.x) * 1.9 * dt * mul;
       mn.y += ((floor - hover) - mn.y) * 3.2 * dt;
-      /* infest nearby fruit while hovering — unique fly disruption */
-      if (Math.random() < 0.9 * freq * dt) {
-        for (var fi = 0; fi < items.length; fi++) {
-          var it = items[fi];
-          if ((it.type === "banana" || it.type === "golden" || it.type === "fig") && !it.mold && Math.abs(it.x - mn.x) < 70 && Math.abs(it.y - mn.y) < 90) {
-            moldifyFruit(it);
-            burst(it.x, it.y, "#7A9A3A", 6, "spark");
-            floater(it.x, it.y - 16, "香蕉發霉了！", "#C8E06A", 20);
-            if (guide && guide.on) guide.disrupt = 1;
-            if (audio.tummy) { /* light buzz via warn-like */ }
-            break;
-          }
+      if (mn.t <= 0) {
+        var moldFr = (difficulty !== "easy" && typeof pickMoldFruit === "function") ? pickMoldFruit() : null;
+        var moldChance = difficulty === "hell" ? 0.78 : (difficulty === "hard" ? 0.68 : 0.58);
+        if (moldFr && Math.random() < moldChance) {
+          mn.state = "infest";
+          mn.steal = moldFr;
+          mn.t = 0.7;
+          mn._sx = mn.x; mn._sy = mn.y;
+          mn._tx = moldFr.x; mn._ty = moldFr.y;
+          floater(mn.x, mn.y - 18, "去發霉！", "#C8E06A", 16);
+        } else {
+          beginTelegraph(mn, wind0 * 0.95, "俯衝！", "fly");
+          mn.warnX = player.x; mn.warnR = 46; mn.warnAir = 1;
         }
       }
-      if (mn.t <= 0 && mn.state === "chase") {
-        beginTelegraph(mn, wind0 * 0.95, "俯衝！", "fly");
-        mn.warnX = player.x; mn.warnR = 46; mn.warnAir = 1;
+    } else if (mn.state === "infest") {
+      var fr = mn.steal;
+      if (!fr || items.indexOf(fr) < 0 || fr.mold) {
+        mn.steal = null;
+        mn.state = "chase";
+        mn.t = 0.28 / freq;
+        return;
+      }
+      mn.t -= dt;
+      mn._tx = fr.x; mn._ty = fr.y;
+      var u = 1 - clamp(mn.t / 0.7, 0, 1);
+      mn.x = lerp(mn._sx, mn._tx, u);
+      mn.y = lerp(mn._sy, mn._ty, u);
+      if (u > 0.55 && Math.abs(mn.x - fr.x) < 28 && Math.abs(mn.y - fr.y) < 36) {
+        if (!fr.mold) {
+          moldifyFruit(fr);
+          burst(fr.x, fr.y, "#7A9A3A", 10, "spark");
+          floater(fr.x, fr.y - 16, "香蕉發霉了！", "#C8E06A", 20);
+          if (guide && guide.on) guide.disrupt = 1;
+        }
+        mn.steal = null;
+        mn.state = "chase";
+        mn.t = 0.4 / freq;
+      } else if (mn.t <= 0) {
+        if (!fr.mold) {
+          moldifyFruit(fr);
+          burst(fr.x, fr.y, "#7A9A3A", 8, "spark");
+          floater(fr.x, fr.y - 16, "香蕉發霉了！", "#C8E06A", 20);
+        }
+        mn.steal = null;
+        mn.state = "chase";
+        mn.t = 0.4 / freq;
       }
     } else if (mn.state === "telegraph") {
       mn.t -= dt;
@@ -4369,11 +4505,15 @@ function drawFig(c, x, y, rot, scale, cut) {
       mn.warnX = lerp(mn.warnX || player.x, player.x, clamp(5 * dt, 0, 1));
       if (mn.t <= 0) {
         mn.state = "swoop"; mn.t = 0.55;
-        mn._sx = mn.x; mn._sy = mn.y; mn._tx = player.x; mn._ty = player.y - spriteH() * 0.4;
+        mn._sx = mn.x; mn._sy = mn.y; mn._tx = player.x; mn._ty = playerLaneY();
         if (audio.minionAtk) audio.minionAtk("fruit_fly");
       }
     } else if (mn.state === "swoop") {
       mn.t -= dt;
+      if (mn._tx == null) mn._tx = player.x;
+      if (mn._ty == null) mn._ty = playerLaneY();
+      if (mn._sx == null) mn._sx = mn.x;
+      if (mn._sy == null) mn._sy = mn.y;
       var su = 1 - clamp(mn.t / 0.55, 0, 1);
       var mid = su < 0.5 ? su * 2 : (1 - (su - 0.5) * 2);
       mn.x = lerp(mn._sx, mn._tx, su);
@@ -4381,11 +4521,14 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (mn.t <= 0) { mn.state = "chase"; mn.t = 0.5 / freq; }
     }
   }
+
   function stepSnake(mn, dt, mul, wind0, freq, floor) {
-    /* Disruption: slither zigzag that trips 花生 (brief slow). Attack: coiled bite-strike. */
+    /* Stay low in chase like the monkey. Attacks rear / spring UP into 花生's lane, never at the empty floor. */
     if (mn.state === "enter") { beginEnter(mn, dt, mul, floor); return; }
+    mn._rear = (mn.state === "coil" || mn.state === "strike" || mn.state === "coilBlock");
     if (mn.state === "chase") {
       mn.t -= dt;
+      mn._rear = false;
       mn.x += mn.face * mn.speed * mul * 0.92 * dt;
       mn.y = floor - 6 - Math.abs(Math.sin(decorT * 7 + mn.x * 0.05)) * 14;
       if (mn.t <= 0) {
@@ -4394,50 +4537,65 @@ function drawFig(c, x, y, rot, scale, cut) {
           beginTelegraph(mn, wind0 * 1.05, "擋路！", "snake");
           mn.state = "coilBlock";
           mn.t = wind0 * 1.05;
-          mn.warnX = frc ? frc.x : (mn.x + mn.face * 80);
+          mn.warnX = frc ? frc.x : player.x;
           mn.warnR = 50;
           mn._coilFr = frc;
         } else {
           beginTelegraph(mn, wind0 * 1.05, "咬擊！", "snake");
-          mn.warnX = mn.x + mn.face * 90;
-          mn.warnR = 42;
+          mn.warnX = player.x;
+          mn.warnR = 52;
+          mn.warnAir = 1;
           mn.state = "coil";
           mn.t = wind0 * 1.05;
         }
       }
     } else if (mn.state === "coilBlock") {
       mn.t -= dt;
-      mn.y = floor - 4;
-      if (mn._coilFr) mn.x = lerp(mn.x, mn._coilFr.x, clamp(4 * dt, 0, 1));
+      var ty = floor - 4;
+      if (mn._coilFr && items.indexOf(mn._coilFr) >= 0) {
+        mn.x = lerp(mn.x, mn._coilFr.x, clamp(4 * dt, 0, 1));
+        ty = Math.min(mn._coilFr.y + 10, playerLaneY() + mn.h * 0.4);
+      }
+      mn.y = lerp(mn.y, ty, clamp(6 * dt, 0, 1));
       if (mn.t <= 0) {
         if (typeof spawnSnakeCoil === "function") spawnSnakeCoil(mn.x, mn._coilFr);
         floater(mn.x, mn.y - mn.h * 0.7, mn._coilFr ? "纏住香蕉了！" : "擋路了！", "#C8FF6A", 20);
-        mn.state = "chase"; mn.t = 1.1 / freq; mn._coilFr = null;
+        mn.state = "chase"; mn.t = 1.1 / freq; mn._coilFr = null; mn.y = floor - 4;
       }
     } else if (mn.state === "coil" || mn.state === "telegraph") {
       mn.state = "coil";
       mn.t -= dt;
-      mn.y = floor - 4;
-      mn.warnX = mn.x + mn.face * 100;
+      mn.face = player.x >= mn.x ? 1 : -1;
+      var rearY = playerLaneY() + mn.h * 0.45;
+      mn.y = lerp(mn.y, rearY, clamp(8 * dt, 0, 1));
+      mn.x = lerp(mn.x, player.x, clamp(2.2 * dt, 0, 1));
+      mn.warnX = player.x;
       if (mn.t <= 0) {
-        mn.state = "strike"; mn.t = 0.28; mn.vx = mn.face * 380 * mul; mn.vy = 0;
+        mn.state = "strike";
+        springToLane(mn, 0.32, 1400);
         if (audio.minionAtk) audio.minionAtk("snake");
-        burst(mn.x + mn.face * 20, mn.y - 20, "#6AAA3A", 8, "spark");
+        burst(mn.x, playerLaneY(), "#6AAA3A", 8, "spark");
       }
     } else if (mn.state === "strike") {
       mn.t -= dt;
-      mn.x += (mn.vx || 0) * dt;
-      mn.y = floor - 8;
-      /* unique: brief trip-slow if the strike grazes (i-frame handles score; also tummy-like slow) */
+      var landed = tickSpring(mn, dt, floor);
       if (mn.hitLock <= 0) {
         var hb = minionHitbox(mn);
-        if (Math.abs(hb.x - player.x) < hb.r + hitRadius() && Math.abs(hb.y - (player.y - spriteH() * 0.4)) < hb.r + 20) {
-          if (difficulty !== "easy") tummyT = Math.max(tummyT, 0.55);
+        var py = playerLaneY();
+        if (Math.abs(hb.x - player.x) < hb.r + hitRadius() && Math.abs(hb.y - py) < hb.r + 40) {
+          if (difficulty !== "easy") {
+            if (tummyT <= 0.08) floater(player.x, player.y - spriteH() * 0.85, "被咬到了，變慢了！", "#C8E06A", 20);
+            tummyT = Math.max(tummyT, 0.55);
+          }
         }
       }
-      if (mn.t <= 0) { mn.state = "chase"; mn.t = 0.6 / freq; mn.vx = 0; }
+      if (landed || (mn.t <= 0 && (mn._airT || 0) > 0.16)) {
+        mn.y = floor; mn.vy = 0; mn.vx = 0;
+        mn.state = "chase"; mn.t = 0.6 / freq;
+      }
     }
   }
+
   function stepBadger(mn, dt, mul, wind0, freq, floor) {
     /* Disruption: rush that scatters nearby fruit. Attack: heavy body charge. */
     if (mn.state === "enter") { beginEnter(mn, dt, mul, floor); return; }
@@ -4473,7 +4631,9 @@ function drawFig(c, x, y, rot, scale, cut) {
       mn.t -= dt;
       mn.y = floor;
       if (mn.t <= 0) {
-        mn.state = "rush"; mn.t = 0.46; mn.vx = mn.face * 340 * mul; mn.vy = -150;
+        mn.state = "rush";
+        springToLane(mn, 0.42, 900);
+        mn.vx = mn.face * 340 * mul;
         if (audio.minionAtk) audio.minionAtk("honey_badger");
         shake = Math.max(shake, 0.22);
         burst(mn.x, mn.y - 6, "#8A6A3A", 12, "spark");
@@ -4492,9 +4652,11 @@ function drawFig(c, x, y, rot, scale, cut) {
       }
     } else if (mn.state === "rush") {
       mn.t -= dt;
-      mn.vy += 900 * dt; mn.x += (mn.vx || 0) * dt; mn.y += mn.vy * dt;
-      if (mn.y > floor) { mn.y = floor; mn.vy = 0; }
-      if (mn.t <= 0) { mn.state = "chase"; mn.t = 0.55 / freq; mn.vx = 0; }
+      var landed = tickSpring(mn, dt, floor);
+      if (landed || (mn.t <= 0 && (mn._airT || 0) > 0.16 && mn.y >= floor - 6)) {
+        mn.y = floor; mn.vy = 0; mn.vx = 0;
+        mn.state = "chase"; mn.t = 0.55 / freq;
+      }
     }
   }
   function stepLeopard(mn, dt, mul, wind0, freq, floor) {
@@ -4508,32 +4670,29 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (mn.t <= 0) {
         beginTelegraph(mn, wind0, "撲擊！", "leopard");
         mn._tx = clamp(player.x + rand(-10, 10), 50, cssW - 50);
-        mn.warnX = mn._tx; mn.warnR = 58; mn.warnShadow = 1;
+        mn.warnX = mn._tx; mn.warnR = 58; mn.warnShadow = 1; mn.warnAir = 0;
       }
     } else if (mn.state === "telegraph") {
       mn.t -= dt;
       mn.y = floor;
       mn.warnX = mn._tx = lerp(mn._tx || player.x, player.x, clamp(2.4 * dt, 0, 1));
       if (mn.t <= 0) {
-        mn.state = "leap"; mn.t = 0.72;
-        var dist = (mn._tx || player.x) - mn.x;
-        mn.vx = dist / 0.72;
-        mn.vy = -560 * (0.9 + 0.15 * mul);
+        mn.state = "leap";
+        springToLane(mn, 0.62, 1100);
+        mn._tx = player.x;
+        mn.warnX = player.x;
         if (audio.minionAtk) audio.minionAtk("leopard");
         burst(mn.x, mn.y - 8, "#C9A227", 8, "spark");
       }
     } else if (mn.state === "leap") {
       mn.t -= dt;
-      mn.vy += 1100 * dt;
-      mn.x += (mn.vx || 0) * dt;
-      mn.y += mn.vy * dt;
-      if (mn.y >= floor && mn.vy > 0) {
-        mn.y = floor; mn.vy = 0; mn.vx = 0;
+      mn.warnX = player.x;
+      /* Never snap y to the floor mid-air — that plus hurt/attack pose flicker is the strobe + downward-drift glitch. */
+      var landed = tickSpring(mn, dt, floor);
+      if (landed) {
         shake = Math.max(shake, 0.28);
         burst(mn.x, mn.y - 6, "#E8D080", 14, "star");
         mn.state = "chase"; mn.t = 0.5 / freq;
-      } else if (mn.t <= 0) {
-        mn.y = floor; mn.state = "chase"; mn.t = 0.5 / freq; mn.vx = 0;
       }
     }
   }
@@ -4552,9 +4711,12 @@ function drawFig(c, x, y, rot, scale, cut) {
       }
     } else if (mn.state === "telegraph") {
       mn.t -= dt;
-      mn.y = floor - 18; /* rear up before the snap */
+      mn.y = lerp(mn.y, playerLaneY() + mn.h * 0.5, clamp(6 * dt, 0, 1)); /* rear up into 花生's lane */
+      mn._rear = true;
       if (mn.t <= 0) {
-        mn.state = "charge"; mn.t = 0.55; mn.vx = mn.face * 310 * mul; mn.vy = -90;
+        mn.state = "charge";
+        springToLane(mn, 0.5, 900);
+        mn.vx = mn.face * 310 * mul;
         if (audio.minionAtk) audio.minionAtk("crocodile");
         shake = Math.max(shake, 0.24);
         burst(mn.x, mn.y - 10, "#3A6A4A", 10, "spark");
@@ -4569,13 +4731,12 @@ function drawFig(c, x, y, rot, scale, cut) {
       }
     } else if (mn.state === "charge") {
       mn.t -= dt;
-      mn.x += (mn.vx || 0) * dt;
-      mn.vy = (mn.vy || 0) + 900 * dt;
-      mn.y += mn.vy * dt;
-      if (mn.y > floor) { mn.y = floor; mn.vy = 0; }
-      if (mn.t <= 0) {
+      mn._rear = true;
+      var landed = tickSpring(mn, dt, floor);
+      if (landed || (mn.t <= 0 && (mn._airT || 0) > 0.16 && mn.y >= floor - 6)) {
         if (typeof spawnPuddleAt === "function") spawnPuddleAt(mn.x);
-        mn.state = "chase"; mn.t = 0.65 / freq; mn.vx = 0; mn.vy = 0;
+        mn.y = floor; mn.vy = 0; mn.vx = 0;
+        mn.state = "chase"; mn.t = 0.65 / freq;
       }
     }
   }
@@ -4605,29 +4766,29 @@ function drawFig(c, x, y, rot, scale, cut) {
         ctx.arc(mn.x, mn.y - mn.h * 0.5, 22 + 8 * pulse, 0, Math.PI * 2);
         ctx.stroke();
       } else if (mn.kind === "snake") {
+        /* Strike telegraph goes UP into 花生's lane, never along the empty floor. */
+        var biteX = wx, biteY = playerLaneY();
         ctx.globalAlpha = 0.55 + 0.3 * pulse;
         ctx.strokeStyle = "#7CFF4A";
-        ctx.fillStyle = "rgba(80,200,40,0.3)";
+        ctx.fillStyle = "rgba(80,200,40,0.32)";
         ctx.lineWidth = 4;
         ctx.beginPath();
-        var sx = mn.x, ex = mn.x + mn.face * 130;
-        ctx.moveTo(sx, floor - 8);
-        for (var s = 1; s <= 8; s++) {
-          var u = s / 8;
-          ctx.lineTo(lerp(sx, ex, u), floor - 8 - Math.sin(u * Math.PI * 3 + decorT * 14) * 10);
-        }
+        ctx.moveTo(mn.x, Math.min(mn.y, floor - 6));
+        ctx.quadraticCurveTo((mn.x + biteX) / 2, biteY - 40, biteX, biteY);
         ctx.stroke();
         ctx.beginPath();
-        ctx.ellipse(ex, floor - 6, 36, 18, 0, 0, Math.PI * 2);
+        ctx.ellipse(biteX, biteY, 40, 28, 0, 0, Math.PI * 2);
         ctx.fill(); ctx.stroke();
       } else if (mn.kind === "honey_badger" || mn.kind === "crocodile") {
         var band = mn.warnBand || { x0: wx - wr, x1: wx + wr };
+        var bandTop = Math.min(playerLaneY() - 36, floor - 110);
+        var bandH = floor + 4 - bandTop;
         ctx.globalAlpha = 0.42 + 0.25 * pulse;
         ctx.fillStyle = mn.kind === "crocodile" ? "rgba(30,120,80,0.45)" : "rgba(160,70,20,0.4)";
         ctx.strokeStyle = mn.kind === "crocodile" ? "#7CFFC0" : "#FFB060";
         ctx.lineWidth = 3;
-        ctx.fillRect(band.x0, floor - (mn.kind === "crocodile" ? 36 : 28), band.x1 - band.x0, mn.kind === "crocodile" ? 40 : 32);
-        ctx.strokeRect(band.x0, floor - (mn.kind === "crocodile" ? 36 : 28), band.x1 - band.x0, mn.kind === "crocodile" ? 40 : 32);
+        ctx.fillRect(band.x0, bandTop, band.x1 - band.x0, bandH);
+        ctx.strokeRect(band.x0, bandTop, band.x1 - band.x0, bandH);
       } else if (mn.kind === "leopard") {
         ctx.globalAlpha = 0.4 + 0.3 * pulse;
         ctx.fillStyle = "rgba(40,20,0,0.55)";
@@ -4636,12 +4797,12 @@ function drawFig(c, x, y, rot, scale, cut) {
         ctx.beginPath();
         ctx.ellipse(wx, floor - 4, wr, wr * 0.38, 0, 0, Math.PI * 2);
         ctx.fill(); ctx.stroke();
-        /* jump arc hint */
+        /* jump arc hint peaks at 花生's body */
         ctx.strokeStyle = "rgba(255,220,80,0.7)";
         ctx.setLineDash([6, 5]);
         ctx.beginPath();
-        ctx.moveTo(mn.x, mn.y - mn.h);
-        ctx.quadraticCurveTo((mn.x + wx) / 2, floor - 180, wx, floor - 8);
+        ctx.moveTo(mn.x, mn.y - 8);
+        ctx.quadraticCurveTo((mn.x + wx) / 2, Math.min(playerLaneY(), mn.y) - 20, wx, player.y - 8);
         ctx.stroke();
         ctx.setLineDash([]);
       } else {
@@ -4677,8 +4838,60 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
   }
 
+  function playerLaneY() {
+    return player.y - spriteH() * 0.42;
+  }
+  function springToLane(mn, dur, gravity) {
+    gravity = gravity || 1100;
+    dur = Math.max(0.28, dur || 0.45);
+    var peakY = playerLaneY() + (mn.h || 80) * 0.42;
+    peakY = clamp(peakY, playTop() + 50, floorY() - 22);
+    var H = Math.max(90, (mn.y || floorY()) - peakY);
+    mn.vy = -Math.sqrt(Math.max(1, 2 * gravity * H));
+    mn.vx = (player.x - mn.x) / dur;
+    mn.face = player.x >= mn.x ? 1 : -1;
+    mn._airT = 0;
+    mn._leapG = gravity;
+    mn._tx = player.x;
+    mn._airMax = 2 * Math.sqrt(2 * H / gravity) + 0.06;
+    mn.t = Math.max(dur, mn._airMax);
+  }
+  function tickSpring(mn, dt, floor) {
+    var g = mn._leapG || 1100;
+    mn._airT = (mn._airT || 0) + dt;
+    mn.vy += g * dt;
+    mn.x += (mn.vx || 0) * dt;
+    mn.y += mn.vy * dt;
+    var landed = mn._airT > 0.14 && mn.y >= floor && mn.vy > 0;
+    if (mn.y > floor) { mn.y = floor; if (mn.vy > 0) mn.vy = 0; }
+    if (landed) { mn.y = floor; mn.vy = 0; mn.vx = 0; }
+    return landed;
+  }
   function minionHitbox(mn) {
-    return { x: mn.x, y: mn.y - mn.h * 0.48, r: mn.h * 0.34 };
+    var h = mn.h || 80;
+    var cy = mn.y - h * 0.48;
+    var r = h * 0.36;
+    var attacking = mn.state === "lunge" || mn.state === "strike" || mn.state === "leap" || mn.state === "charge" || mn.state === "rush" || mn.state === "swoop" || mn.state === "coil" || mn._rear;
+    if (attacking) {
+      var lane = playerLaneY();
+      /* Reared / sprung body must overlap 花生's lane so shots and bites connect. */
+      if (Math.abs(cy - lane) > r * 0.6) cy = (cy * 0.35 + lane * 0.65);
+      r = Math.max(r, 46);
+    }
+    return { x: mn.x, y: cy, r: r };
+  }
+  function pickMinionPose(mn) {
+    var want = "idle";
+    if (mn.state === "dead") want = "defeated";
+    else if (mn.state === "windup" || mn.state === "steal" || mn.state === "telegraph" || mn.state === "coil" || mn.state === "coilBlock" || mn.state === "lunge" || mn.state === "swoop" || mn.state === "leap" || mn.state === "charge" || mn.state === "strike" || mn.state === "rush" || mn.state === "infest") want = "attack";
+    else if (mn.hurtT > 0) want = "hurt";
+    if (!mn._pose) { mn._pose = want; mn._poseT = 0.14; return want; }
+    if (want === "defeated") { mn._pose = want; mn._poseT = 0.14; return want; }
+    /* Prefer the pounce/strike frame over hurt-flash so jumps don't strobe. */
+    if (want === "attack" && mn._pose === "hurt") { mn._pose = "attack"; mn._poseT = 0.14; return "attack"; }
+    if (want !== mn._pose && mn._poseT > 0) return mn._pose;
+    if (want !== mn._pose) { mn._pose = want; mn._poseT = 0.14; }
+    return mn._pose;
   }
   function nearestAimTarget() {
     var box = monsterHitbox();
@@ -4733,24 +4946,56 @@ function drawFig(c, x, y, rot, scale, cut) {
     mn.hp = 0;
     burst(mn.x, mn.y - mn.h * 0.5, "#FFCC00", 18, "star");
     floater(mn.x, mn.y - mn.h * 0.8, mn.name + "倒下了！", "#FFE36A", 18);
-    var dropName = (typeof TEMP_WEP_DEFS !== "undefined" && TEMP_WEP_DEFS[mn.drop]) ? TEMP_WEP_DEFS[mn.drop].name : "臨時武器";
-    floater(mn.x, mn.y - mn.h * 1.05, "掉落武器：" + dropName, "#FFE36A", 22);
     score += mn.tier === "B" ? 20 : 12;
     paintHud();
-    items.push({
-      type: "minionWep", wep: mn.drop, x: mn.x, y: Math.max(playTop() + 20, mn.y - mn.h * 0.6),
-      vy: 90, rot: 0, rotv: 1.2, phase: 0, variant: 0, scale: 1, sway: 0, homing: false
-    });
+    spawnMinionWepDrop(mn);
     if (audio.bonus) audio.bonus();
+  }
+  function spawnMinionWepDrop(mn) {
+    var id = (mn && mn.drop && TEMP_WEP_DEFS[mn.drop]) ? mn.drop : "sling";
+    var def = TEMP_WEP_DEFS[id] || TEMP_WEP_DEFS.sling;
+    var lane = player.x + (mn.x >= player.x ? 64 : -64);
+    var x = clamp((mn.x * 0.45 + lane * 0.55), 56, cssW - 56);
+    var y0 = Math.min((mn.y || floorY()) - Math.max(70, (mn.h || 80) * 0.7), floorY() - 110);
+    items.push({
+      type: "minionWep", wep: id, x: x,
+      y: Math.max(playTop() + 24, y0),
+      vy: 40, vx: (player.x - x) * 0.35, rot: 0, rotv: 0,
+      phase: Math.random() * 4, variant: 0, scale: 1.35, sway: 0, homing: false,
+      grounded: 0, life: 6.2, grace: 0.22, name: def.name
+    });
+    floater(x, Math.max(120, floorY() - 170), "掉落武器：" + def.name + "！去撿！", "#FFE36A", 24);
+  }
+  function minionWepHitsPlayer(it) {
+    if (!it || (it.grace && it.grace > 0)) return false;
+    var rad = Math.max(88, spriteH() * 0.48);
+    var dx = it.x - player.x;
+    var dy = it.y - (player.y - spriteH() * 0.28);
+    return dx * dx + dy * dy < rad * rad;
+  }
+  function tickMinionWepItem(it, dt) {
+    var ground = floorY() - 40;
+    if (it.grace > 0) it.grace -= dt;
+    it.life = (it.life == null ? 6.2 : it.life) - dt;
+    if (!it.grounded) {
+      it.vy += 1100 * dt;
+      it.y += it.vy * dt;
+      if (it.vx) { it.x += it.vx * dt; it.vx *= Math.max(0, 1 - 3 * dt); }
+      if (it.y >= ground) {
+        it.y = ground;
+        if (it.vy > 220) it.vy = -it.vy * 0.34;
+        else { it.vy = 0; it.vx = 0; it.grounded = 1; }
+      }
+    } else {
+      it.y = ground;
+    }
+    it.x = clamp(it.x, 40, cssW - 40);
   }
   function drawMinions() {
     for (var i = 0; i < minions.length; i++) {
       var mn = minions[i];
       if (mn.state === "dead" && mn.t < 0.12) continue;
-      var pose = "idle";
-      if (mn.state === "dead") pose = "defeated";
-      else if (mn.hurtT > 0) pose = "hurt";
-      else if (mn.state === "windup" || mn.state === "steal" || mn.state === "telegraph" || mn.state === "coil" || mn.state === "lunge" || mn.state === "swoop" || mn.state === "leap" || mn.state === "charge" || mn.state === "strike" || mn.state === "rush" || mn.state === "infest") pose = "attack";
+      var pose = (typeof pickMinionPose === "function") ? pickMinionPose(mn) : "idle";
       var kid = mn.kind || (mn.tier === "B" ? "honey_badger" : "monkey");
       var spr = minionImgs[kid + "_" + pose] || minionImgs[kid + "_idle"] || minionImgs[kid + "_hurt"];
       var h = mn.h * Math.max(0.85, player.scale * 1.15);
@@ -4788,19 +5033,52 @@ function drawFig(c, x, y, rot, scale, cut) {
         ctx.restore();
       }
       ctx.restore();
-      if (mn.state !== "dead" && typeof drawMinionBadge === "function") drawMinionBadge(mn, h);
+      if (mn.state !== "dead" && typeof drawMinionBadge === "function") {
+        drawMinionBadge(mn, h);
+        if (typeof drawMinionHpBar === "function") drawMinionHpBar(mn, h);
+      }
     }
   }
   function drawMinionWepItem(it, t) {
     var icon = (it.wep === "coco") ? "coco" : "sling";
-    var spr = minionWpnImgs[icon];
-    var s = 46;
+    var spr = minionWpnImgs[icon] || minionWpnImgs.nut;
+    var blinkOff = (it.life != null && it.life < 2 && Math.floor(it.life * 7) % 2 === 0);
+    if (blinkOff) return;
+    var bob = Math.sin(((t || 0) * 6) + (it.phase || 0)) * 7;
+    var s = 78 * (it.scale || 1.3);
     ctx.save();
-    ctx.translate(it.x, it.y);
-    ctx.rotate(it.rot || 0);
+    ctx.translate(it.x, it.y + bob);
+    ctx.beginPath();
+    var grd = ctx.createRadialGradient(0, 0, 4, 0, 0, s * 0.72);
+    grd.addColorStop(0, "rgba(255,230,90,0.7)");
+    grd.addColorStop(1, "rgba(255,200,40,0)");
+    ctx.fillStyle = grd;
+    ctx.arc(0, 0, s * 0.72, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.shadowColor = "#FFE36A";
+    ctx.shadowBlur = 24;
     if (spr && spr.naturalWidth) ctx.drawImage(spr, -s / 2, -s / 2, s, s);
-    else { ctx.fillStyle = "#C48A4A"; ctx.beginPath(); ctx.arc(0, 0, 16, 0, Math.PI * 2); ctx.fill(); }
+    else {
+      ctx.fillStyle = "#C48A4A";
+      ctx.beginPath(); ctx.arc(0, 0, s * 0.28, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.shadowBlur = 0;
     ctx.restore();
+    /* Arrow if the drop is away from 花生. */
+    if (Math.abs(it.x - player.x) > 64) {
+      ctx.save();
+      ctx.fillStyle = "#FFCC00";
+      ctx.strokeStyle = "rgba(0,40,80,0.55)";
+      ctx.lineWidth = 3;
+      var ay = it.y + bob - s * 0.62;
+      ctx.beginPath();
+      ctx.moveTo(it.x, ay + 12);
+      ctx.lineTo(it.x - 11, ay - 6);
+      ctx.lineTo(it.x + 11, ay - 6);
+      ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.restore();
+    }
   }
 
   function bossTune() {
@@ -5878,13 +6156,26 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (it.mold && it.type !== "rotten") drawMoldOverlay(it);
   }
   function drawMoldOverlay(it) {
+    var t = (typeof decorT !== "undefined" ? decorT : 0) + (it.phase || 0);
+    var mi, a, r;
     ctx.save();
-    ctx.globalAlpha = 0.5;
-    ctx.fillStyle = "#6A8A28";
-    for (var mi = 0; mi < 5; mi++) {
-      var a = mi * 1.26 + (it.phase || 0);
+    /* Brown + green spoilage spots — clearly visible on the banana. */
+    for (mi = 0; mi < 7; mi++) {
+      a = mi * 0.9 + (it.phase || 0);
+      r = 4 + (mi % 3);
+      ctx.globalAlpha = 0.82;
+      ctx.fillStyle = (mi % 2) ? "#5A7A22" : "#6B4A18";
       ctx.beginPath();
-      ctx.arc(it.x + Math.cos(a) * 8, it.y + Math.sin(a) * 6, 3.2, 0, Math.PI * 2);
+      ctx.ellipse(it.x + Math.cos(a) * 10, it.y + Math.sin(a) * 7, r, r * 0.7, a, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    /* Tiny fly cloud. */
+    ctx.globalAlpha = 0.75;
+    for (mi = 0; mi < 5; mi++) {
+      a = t * 8 + mi * 1.4;
+      ctx.fillStyle = "#1A1208";
+      ctx.beginPath();
+      ctx.arc(it.x + Math.cos(a) * 16, it.y - 10 + Math.sin(a * 1.6) * 8, 1.7, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -5973,6 +6264,10 @@ function drawFig(c, x, y, rot, scale, cut) {
     items = []; particles = []; floaters = []; puffs = []; shots = []; starsFx = [];
     isNewBest = false;
     keyVel = 0;
+    pointerDown = false; fireHeld = 0;
+    keys.left = false; keys.right = false;
+    playerStunT = 0; playerIFrameT = 0; playerKbX = 0;
+    state = "play";
     player.x = cssW * 0.5;
     placePlayer();
     paintHud();
@@ -5984,7 +6279,6 @@ function drawFig(c, x, y, rot, scale, cut) {
     btn2.hidden = true;
     book.classList.add("hidden");
     if (pads) pads.classList.add("show");
-    state = "play";
   }
   function startGame() {
     audio.ensure();
@@ -6194,6 +6488,24 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (typeof hitStopT !== "undefined" && hitStopT > 0) {
       hitStopT -= dt;
       if (shake > 0) shake -= dt;
+      /* Keep 花生 moving during hit-stop — freezing the whole update caused mid-run stutter. */
+      if (state === "play" || state === "boss") {
+        player.y = floorY() - 4;
+        var hsM = (typeof playerEdgeMargin === "function") ? playerEdgeMargin() : Math.min(48, cssW * 0.13);
+        var hsMul = tummyT > 0 ? 0.42 : 1;
+        if (puddleSlowT > 0) hsMul *= 0.48;
+        if (speedBoostT > 0) hsMul *= 1.45;
+        var hsDir = (keys.left ? -1 : 0) + (keys.right ? 1 : 0);
+        if (pointerDown && !keys.left && !keys.right) {
+          player.x = lerp(player.x, clamp(targetX, hsM, cssW - hsM), clamp(14 * dt * hsMul, 0, 1));
+        } else if (hsDir !== 0) {
+          var hsSp = Math.max(1400, (cssW - 2 * hsM) / 0.85) * hsMul;
+          keyVel = clamp((keyVel || 0) + hsDir * hsSp * 6 * dt, -hsSp, hsSp);
+          player.x += keyVel * dt;
+        }
+        if (playerKbX) { player.x += playerKbX * dt; playerKbX *= Math.max(0, 1 - 8 * dt); }
+        player.x = clamp(player.x, hsM, cssW - hsM);
+      }
       if (typeof paintCooldown === "function") paintCooldown();
       return;
     }
@@ -6241,7 +6553,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (bossIntro > 0) bossIntro -= dt;
     if (monsterStun > 0) monsterStun -= dt;
 
-    var margin = 62 * bodyScale();
+    var margin = (typeof playerEdgeMargin === "function") ? playerEdgeMargin() : Math.min(48, cssW * 0.13);
     var wantLean = 0;
     var speedMul = tummyT > 0 ? 0.42 : 1;
     if (puddleSlowT > 0) speedMul *= 0.48;
@@ -6256,7 +6568,8 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (carriageDash.on && (state === "play" || state === "boss")) updateCarriageDash(dt);
     if (state === "play" || state === "boss") {
       timeAlive += dt;
-      if (pointerDown && (state === "play" || state === "boss")) {
+      player.y = floorY() - 4;
+      if (pointerDown && !keys.left && !keys.right && (state === "play" || state === "boss")) {
         var nx = clamp(targetX, margin, cssW - margin);
         var prev = player.x;
         player.x = lerp(player.x, nx, clamp(14 * dt * speedMul, 0, 1));
@@ -6311,6 +6624,16 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (state === "play" || (state === "boss" && bossIntro <= 0)) {
       for (var i = items.length - 1; i >= 0; i--) {
         var it = items[i];
+        if (it.type === "minionWep") {
+          tickMinionWepItem(it, dt);
+          if (minionWepHitsPlayer(it)) {
+            catchItem(it);
+            items.splice(i, 1);
+            continue;
+          }
+          if (it.life <= 0) { items.splice(i, 1); continue; }
+          continue;
+        }
         if (it.homing) {
           var tx = monster.x, ty = monster.y - 80 * (monster.sc || 1);
           var adx = tx - it.x, ady = ty - it.y;
@@ -6420,11 +6743,12 @@ function drawFig(c, x, y, rot, scale, cut) {
 
     if (typeof drawBossZones === "function") drawBossZones();
     if (state === "play" || state === "boss") {
-      items.forEach(function (it) { drawFalling(it, decorT); });
+      items.forEach(function (it) { if (it.type !== "minionWep") drawFalling(it, decorT); });
       if (state === "play" && typeof drawTwistOverlays === "function") drawTwistOverlays();
       if (typeof drawMinions === "function") drawMinions();
       if (typeof drawMinionWarn === "function") drawMinionWarn();
       if (typeof drawHazards === "function") drawHazards();
+      items.forEach(function (it) { if (it.type === "minionWep") drawFalling(it, decorT); });
     }
     if (state === "boss" && typeof drawHazards === "function") drawHazards();
 
@@ -7245,16 +7569,108 @@ function drawFig(c, x, y, rot, scale, cut) {
       lockPreview();
       return window.__gameSnap();
     }
-    if (kind === "minion-air") {
+    if (kind === "drop-ground" || kind === "pickup-popup" || kind === "hud-temp-wep") {
+      prepPreview();
       difficulty = "medium"; startGame();
-      growth = 70; currentCostume = "sailor_dress"; collected.sailor_dress = 1;
-      minions = []; enemyQueue = [];
+      growth = 40; currentCostume = null;
+      player.x = cssW * 0.32; placePlayer();
+      minions = []; items = []; hazards = []; floaters = [];
+      spawnMinion("A", "monkey");
+      minions[0].x = cssW * 0.62; minions[0].y = floorY(); minions[0].state = "dead"; minions[0].t = 0.5;
+      if (kind === "drop-ground") {
+        spawnMinionWepDrop(minions[0]);
+        items[0].y = floorY() - 40; items[0].grounded = 1; items[0].vy = 0; items[0].grace = 1;
+        items[0].x = cssW * 0.68;
+      } else if (kind === "pickup-popup") {
+        items = [];
+        minions = [];
+        floaters = [];
+        grantTempWep("sling");
+      } else {
+        grantTempWep("sling");
+        items = [];
+        minions = [];
+      }
+      lockPreview();
+      paintTempWep(); paintHud(); paintWeaponHud();
+      return window.__gameSnap();
+    }
+    if (kind === "mold-fruit") {
+      prepPreview();
+      difficulty = "hell"; startGame();
+      growth = 40; currentCostume = "cinderella"; collected.cinderella = 1; if (typeof snapBackground === "function") snapBackground();
+      minions = []; items = []; hazards = []; floaters = [];
+      player.x = cssW * 0.4; placePlayer();
+      items = [{ type: "banana", x: cssW * 0.58, y: playerLaneY() + 8, vy: 0, rot: 0.1, rotv: 0, phase: 0.4, variant: 0, scale: 1.15, sway: 0, homing: false, mold: 1, flyCloud: 1.8 }];
+      spawnMinion("A", "fruit_fly");
+      var fl = minions[0];
+      fl.state = "infest"; fl.t = 0.25; fl.x = items[0].x - 18; fl.y = items[0].y - 16; fl.steal = items[0];
+      fl._sx = cssW * 0.3; fl._sy = floorY() - 120; fl._tx = items[0].x; fl._ty = items[0].y;
+      floater(items[0].x, items[0].y - 28, "香蕉發霉了！", "#C8E06A", 20);
+      lockPreview();
+      paintHud();
+      return window.__gameSnap();
+    }
+    if (kind === "minion-hp" || kind === "minion-hp-lock") {
+      prepPreview();
+      difficulty = "medium"; startGame();
+      currentCostume = "cinderella"; collected.cinderella = 1; if (typeof snapBackground === "function") snapBackground();
+      minions = []; items = []; floaters = [];
+      if (kind === "minion-hp-lock") {
+        growth = 8;
+        spawnMinion("B", "leopard");
+        minions[0].hp = minions[0].maxHp;
+        minions[0].hpShown = minions[0].maxHp;
+      } else {
+        growth = 40;
+        spawnMinion("A", "monkey");
+        minions[0].hp = Math.max(1, Math.round(minions[0].maxHp * 0.55));
+        minions[0].hpShown = minions[0].maxHp * 0.8;
+        minions[0].hurtT = 0.08;
+      }
+      minions[0].x = cssW * 0.58; minions[0].y = floorY(); minions[0].state = "chase"; minions[0].t = 2;
+      player.x = cssW * 0.3; placePlayer();
+      lockPreview();
+      paintHud();
+      return window.__gameSnap();
+    }
+    if (kind === "snake-rear") {
+      prepPreview();
+      difficulty = "hell"; startGame();
+      growth = 40; currentCostume = "cinderella"; collected.cinderella = 1; if (typeof snapBackground === "function") snapBackground();
+      minions = []; items = []; floaters = [];
+      player.x = cssW * 0.58; placePlayer();
+      spawnMinion("A", "snake");
+      var sn = minions[0];
+      sn.state = "coil"; sn.t = 0.2; sn._rear = true;
+      sn.x = cssW * 0.30;
+      sn.y = playerLaneY() + sn.h * 0.35;
+      sn.warnLabel = "咬擊！"; sn.warnX = player.x; sn.warnR = 52; sn.warnAir = 1;
+      sn.face = 1; sn._pose = "attack"; sn._poseT = 1;
+      lockPreview();
+      paintHud();
+      return window.__gameSnap();
+    }
+    if (kind === "leopard-leap" || kind === "minion-air") {
+      prepPreview();
+      difficulty = "hell"; startGame();
+      growth = 70; currentCostume = "cinderella"; collected.cinderella = 1; if (typeof snapBackground === "function") snapBackground();
+      minions = []; enemyQueue = []; items = []; floaters = [];
+      player.x = cssW * 0.62; placePlayer();
       spawnMinion("B", "leopard");
       var ln = minions[0];
-      ln.x = cssW * 0.28; ln.y = floorY() - 160; ln.state = "leap"; ln.t = 0.4; ln.vy = -40; ln.vx = 180; ln.face = 1;
-      ln.warnLabel = "撲擊！"; ln.warnX = cssW * 0.62;
-      items = [{ type: "banana", x: cssW * 0.55, y: cssH * 0.28, vy: 0, rot: 0, rotv: 0, phase: 0, variant: 0, scale: 1, sway: 0, homing: false }];
-      player.x = cssW * 0.62; placePlayer();
+      ln.x = cssW * 0.28; ln.y = floorY(); ln.face = 1;
+      ln.state = "leap";
+      springToLane(ln, 0.62, 1100);
+      /* freeze at the peak of the pounce — up into 花生's body, not the empty floor */
+      var peakY = playerLaneY() + ln.h * 0.42;
+      ln.y = peakY;
+      ln.x = cssW * 0.50;
+      ln.vy = -20;
+      ln._airT = 0.22;
+      ln._pose = "attack"; ln._poseT = 1;
+      ln.warnLabel = "撲擊！"; ln.warnX = player.x; ln.warnR = 58; ln.warnShadow = 1;
+      lockPreview();
       paintHud();
       return window.__gameSnap();
     }
@@ -7440,6 +7856,296 @@ function drawFig(c, x, y, rot, scale, cut) {
     out.hardHazards = hazards.length;
     return out;
   };
+  window.__qaDrops = function (diff) {
+    window.__skipTutorial = true;
+    previewFreeze = 0;
+    var kinds = [
+      { id: "monkey", tier: "A" }, { id: "fruit_fly", tier: "A" }, { id: "snake", tier: "A" },
+      { id: "honey_badger", tier: "B" }, { id: "leopard", tier: "B" }, { id: "crocodile", tier: "B" }
+    ];
+    var diffs = diff ? [diff] : ["medium", "hell"];
+    var out = [];
+    var d, k, i, drops, rec, mn;
+    for (d = 0; d < diffs.length; d++) {
+      for (k = 0; k < kinds.length; k++) {
+        difficulty = diffs[d];
+        startGame();
+        growth = kinds[k].tier === "B" ? 70 : 40;
+        tempWep = null; items = []; minions = []; hazards = [];
+        pointerDown = false; keys.left = keys.right = false; keyVel = 0;
+        player.x = 54; placePlayer();
+        spawnMinion(kinds[k].tier, kinds[k].id);
+        mn = minions[0];
+        mn.x = cssW * 0.78; mn.y = floorY();
+        defeatMinion(mn);
+        drops = items.filter(function (it) { return it.type === "minionWep"; });
+        rec = { diff: diffs[d], kind: kinds[k].id, spawned: drops.length === 1, wep: drops[0] && drops[0].wep };
+        if (drops[0]) { drops[0].grace = 2.4; drops[0].x = cssW * 0.78; }
+        for (i = 0; i < 40; i++) { player.x = 54; update(1 / 20); }
+        drops = items.filter(function (it) { return it.type === "minionWep"; });
+        rec.landed = !!(drops[0] && drops[0].grounded && drops[0].y <= floorY() - 8 && drops[0].y >= floorY() - 90);
+        rec.life = drops[0] ? +drops[0].life.toFixed(2) : 0;
+        rec.stillVisible = drops.length === 1;
+        if (drops[0]) { player.x = drops[0].x; placePlayer(); drops[0].grace = 0; }
+        for (i = 0; i < 16; i++) update(1 / 20);
+        rec.picked = !!(tempWep && tempWep.t > 0);
+        rec.name = tempWep && tempWep.name;
+        rec.hud = !!(tempWepEl && tempWepEl.classList.contains("show"));
+        out.push(rec);
+      }
+    }
+    return out;
+  };
+  window.__qaPostTutorial = function (mode) {
+    previewFreeze = 0;
+    window.__skipTutorial = false;
+    try { localStorage.removeItem("huashengBananaV3TutorialDone"); } catch (e) {}
+    difficulty = "medium";
+    startGame();
+    var started = !!(guide && guide.on);
+    if (mode === "skip") skipTutorial();
+    else finishTutorial(false);
+    pointerDown = false; keys.left = false; keys.right = false; keyVel = 0;
+    update(1 / 30);
+    var floor = floorY();
+    var rec = {
+      mode: mode || "finish",
+      startedTutorial: started,
+      guideOff: !(guide && guide.on),
+      state: state,
+      feet: +player.y.toFixed(2),
+      floor: +floor.toFixed(2),
+      onGround: Math.abs(player.y - (floor - 4)) <= 2,
+      belowFloor: player.y > floor + 1
+    };
+    var i, margin, bound;
+    /* keyboard right */
+    player.x = cssW * 0.3; placePlayer();
+    keys.right = true; keys.left = false; pointerDown = false; keyVel = 0;
+    for (i = 0; i < 180; i++) update(1 / 30);
+    margin = playerEdgeMargin();
+    bound = cssW - margin;
+    rec.kbRightX = +player.x.toFixed(2);
+    rec.kbBound = +bound.toFixed(2);
+    rec.kbReached = player.x >= bound - 3;
+    /* touch pad → */
+    player.x = cssW * 0.3; placePlayer();
+    keys.right = false; keys.left = false; pointerDown = false; keyVel = 0;
+    var pad = document.getElementById("padR");
+    if (pad) {
+      pad.dispatchEvent(new Event("touchstart", { bubbles: true, cancelable: true }));
+    }
+    keys.right = true;
+    for (i = 0; i < 180; i++) update(1 / 30);
+    rec.padRightX = +player.x.toFixed(2);
+    rec.padReached = player.x >= bound - 3;
+    if (pad) pad.dispatchEvent(new Event("touchend", { bubbles: true, cancelable: true }));
+    keys.right = false;
+    /* leftover pointerDown must not block right */
+    player.x = cssW * 0.3; placePlayer();
+    pointerDown = true; targetX = cssW * 0.45;
+    keys.right = true; keys.left = false; keyVel = 0;
+    for (i = 0; i < 180; i++) update(1 / 30);
+    rec.stuckDragX = +player.x.toFixed(2);
+    rec.stuckDragCleared = player.x >= bound - 3;
+    rec.cssW = cssW;
+    rec.margin = +margin.toFixed(2);
+    rec.touchMode = !!touchMode;
+    return rec;
+  };
+  window.__qaReachRightSizes = function () {
+    window.__skipTutorial = true;
+    previewFreeze = 0;
+    difficulty = "medium";
+    startGame();
+    var stages = [0, 28, 58, 88];
+    var out = [];
+    var s, i, margin, bound;
+    pointerDown = false;
+    for (s = 0; s < stages.length; s++) {
+      growth = stages[s];
+      player.x = cssW * 0.25; placePlayer();
+      keys.right = true; keys.left = false; keyVel = 0;
+      for (i = 0; i < 180; i++) { player.y = floorY() - 4; update(1 / 30); }
+      margin = playerEdgeMargin();
+      bound = cssW - margin;
+      out.push({
+        growth: stages[s], stage: currentStage().stage.name,
+        x: +player.x.toFixed(2), bound: +bound.toFixed(2),
+        reached: player.x >= bound - 3, onGround: Math.abs(player.y - (floorY() - 4)) <= 2,
+        margin: +margin.toFixed(2)
+      });
+    }
+    keys.right = false;
+    return out;
+  };
+  window.__qaCombatFix = function (diff) {
+    window.__skipTutorial = true;
+    previewFreeze = 0;
+    var diffs = diff ? [diff] : ["medium", "hell"];
+    var out = { diffs: {} };
+    var d, i, rec, mn, peakFeet, peakBody, lane, floor, hitPlayer, hitEnemy, poses, lastPose, flips, holdOk, moldN;
+    function tick(n) { for (var t = 0; t < n; t++) update(1 / 30); }
+    function boot(dif, g) {
+      difficulty = dif;
+      startGame();
+      growth = g == null ? 70 : g;
+      pointerDown = false; keys.left = keys.right = false; keyVel = 0;
+      playerIFrameT = 0; playerStunT = 0; tummyT = 0; hitStopT = 0;
+      items = []; minions = []; hazards = []; shots = []; enemyQueue = []; nextEnemyT = 99;
+      currentCostume = "cinderella"; collected.cinderella = 1; if (typeof snapBackground === "function") snapBackground();
+      player.x = cssW * 0.55; placePlayer();
+    }
+    for (d = 0; d < diffs.length; d++) {
+      rec = {};
+      /* feet stay on the ground */
+      boot(diffs[d], 40);
+      tick(8);
+      floor = floorY();
+      rec.playerY = +player.y.toFixed(2);
+      rec.floor = +floor.toFixed(2);
+      rec.onGround = Math.abs(player.y - (floor - 4)) <= 2;
+      rec.laneY = +playerLaneY().toFixed(2);
+
+      /* right edge */
+      player.x = cssW * 0.3; placePlayer();
+      keys.right = true; keyVel = 0;
+      tick(180);
+      rec.rightX = +player.x.toFixed(2);
+      rec.rightBound = +(cssW - playerEdgeMargin()).toFixed(2);
+      rec.reachedRight = player.x >= rec.rightBound - 3;
+      keys.right = false;
+
+      /* mold: dedicated swoop on medium+ must fire */
+      window.__moldCount = 0;
+      boot(diffs[d], 40);
+      items = [];
+      for (i = 0; i < 5; i++) {
+        items.push({ type: "banana", x: cssW * 0.35 + i * 28, y: playTop() + 80 + (i % 2) * 30, vy: 40, rot: 0, rotv: 0, phase: i, variant: 0, scale: 1, sway: 0, homing: false });
+      }
+      spawnMinion("A", "fruit_fly");
+      mn = minions[0];
+      mn.state = "chase"; mn.t = 0; mn.x = items[2].x; mn.y = floorY() - 110;
+      tick(90);
+      moldN = window.__moldCount || 0;
+      if (moldN === 0) {
+        /* force the dedicated swoop path once so a flaky RNG cannot hide a real bug */
+        mn = minions[0] || (spawnMinion("A", "fruit_fly"), minions[0]);
+        var fr = pickMoldFruit() || items[2];
+        mn.state = "infest"; mn.steal = fr; mn.t = 0.7; mn._sx = mn.x; mn._sy = mn.y; mn._tx = fr.x; mn._ty = fr.y;
+        tick(40);
+        moldN = window.__moldCount || 0;
+        rec.moldForced = true;
+      }
+      rec.moldCount = moldN;
+      rec.moldVisible = items.some(function (it) { return it.mold; });
+      rec.moldOk = diffs[d] === "easy" ? true : (moldN > 0 && rec.moldVisible);
+
+      /* jumps / strikes peak into 花生's body lane */
+      rec.jumps = {};
+      [["monkey", "A", "lunge"], ["leopard", "B", "leap"], ["honey_badger", "B", "rush"], ["crocodile", "B", "charge"], ["snake", "A", "strike"]].forEach(function (row) {
+        boot(diffs[d], 70);
+        spawnMinion(row[1], row[0]);
+        mn = minions[0];
+        mn.x = cssW * 0.28; mn.y = floorY(); mn.state = "chase"; mn.t = 0; mn.face = 1;
+        if (row[0] === "snake") { mn.state = "coil"; mn.t = 0.01; }
+        else if (row[0] === "leopard") { mn.state = "telegraph"; mn.t = 0.01; mn._tx = player.x; }
+        else if (row[0] === "monkey") { mn.state = "telegraph"; mn.t = 0.01; }
+        else if (row[0] === "honey_badger") { mn.state = "telegraph"; mn.t = 0.01; }
+        else if (row[0] === "crocodile") { mn.state = "telegraph"; mn.t = 0.01; mn.warnBand = { x0: 0, x1: cssW }; }
+        peakFeet = mn.y; peakBody = mn.y;
+        var states = [];
+        for (i = 0; i < 55; i++) {
+          update(1 / 30);
+          if (!minions[0]) break;
+          mn = minions[0];
+          if (states[states.length - 1] !== mn.state) states.push(mn.state);
+          if (mn.y < peakFeet) peakFeet = mn.y;
+          var by = mn.y - (mn.h || 80) * 0.48;
+          if (by < peakBody) peakBody = by;
+        }
+        lane = playerLaneY();
+        rec.jumps[row[0]] = {
+          states: states,
+          peakFeet: +peakFeet.toFixed(1),
+          peakBody: +peakBody.toFixed(1),
+          lane: +lane.toFixed(1),
+          floor: +floorY().toFixed(1),
+          reachedLane: peakBody <= lane + 24
+        };
+      });
+
+      /* leopard pose hold: hurt-flash must not strobe the leap sprite */
+      boot(diffs[d], 70);
+      spawnMinion("B", "leopard");
+      mn = minions[0];
+      mn.x = cssW * 0.4; mn.y = floorY(); mn.state = "telegraph"; mn.t = 0.01;
+      tick(2);
+      poses = []; lastPose = null; flips = 0;
+      for (i = 0; i < 36; i++) {
+        mn.hurtT = 0.2;
+        update(1 / 30);
+        if (!minions[0]) break;
+        mn = minions[0];
+        var p = pickMinionPose(mn);
+        poses.push(p);
+        if (lastPose && p !== lastPose) flips++;
+        lastPose = p;
+      }
+      rec.pose = { statesSample: poses.slice(0, 12), flips: flips, heldAttack: poses.filter(function (p) { return p === "attack"; }).length };
+      rec.poseOk = rec.pose.heldAttack >= 20 && rec.pose.flips <= 2;
+
+      /* both-way hits during sprung attack */
+      rec.hits = {};
+      ["monkey", "snake", "leopard", "honey_badger", "crocodile", "fruit_fly"].forEach(function (kid) {
+        boot(diffs[d], 70);
+        spawnMinion(MINION_KINDS[kid].tier, kid);
+        mn = minions[0];
+        mn.x = player.x; mn.y = playerLaneY() + (mn.h || 80) * 0.45;
+        mn.state = kid === "snake" ? "strike" : (kid === "fruit_fly" ? "swoop" : (kid === "leopard" ? "leap" : (kid === "crocodile" ? "charge" : (kid === "honey_badger" ? "rush" : "lunge"))));
+        mn._rear = true; mn.t = 0.5; mn.hitLock = 0; mn.hurtT = 0;
+        if (kid === "fruit_fly") {
+          mn._sx = player.x; mn._sy = playerLaneY();
+          mn._tx = player.x; mn._ty = playerLaneY();
+          mn.x = player.x; mn.y = playerLaneY();
+        } else {
+          springToLane(mn, 0.4, 1100);
+          mn.x = player.x; mn.y = playerLaneY() + (mn.h || 80) * 0.4;
+        }
+        var hp0 = mn.hp, score0 = score, hurt0 = hurtT, tum0 = tummyT;
+        playerIFrameT = 0;
+        tick(8);
+        hitPlayer = (score < score0) || (hurtT > hurt0) || (tummyT > tum0) || playerIFrameT > 0;
+        /* player can damage while reared / in air */
+        boot(diffs[d], 70);
+        spawnMinion(MINION_KINDS[kid].tier, kid);
+        mn = minions[0];
+        mn.x = player.x + 10; mn.y = playerLaneY() + (mn.h || 80) * 0.4;
+        mn.state = kid === "snake" ? "coil" : (kid === "leopard" ? "leap" : "chase");
+        mn._rear = true; mn.hitLock = 0;
+        hp0 = mn.hp;
+        weaponCd = 0; punchCd = 0; shots = [];
+        if (kid === "fruit_fly") {
+          mn.state = "swoop"; mn.t = 0.5;
+          mn._sx = player.x; mn._sy = playerLaneY();
+          mn._tx = player.x; mn._ty = playerLaneY();
+          mn.x = player.x; mn.y = playerLaneY();
+        }
+        tryFire(true);
+        tick(18);
+        hitEnemy = mn.hp < hp0 || mn.hurtT > 0 || mn.state === "dead";
+        rec.hits[kid] = { enemyHitsPlayer: !!hitPlayer, playerHitsEnemy: !!hitEnemy };
+      });
+
+      rec.pass = !!(rec.onGround && rec.reachedRight && rec.moldOk && rec.poseOk &&
+        Object.keys(rec.jumps).every(function (k) { return rec.jumps[k].reachedLane; }) &&
+        Object.keys(rec.hits).every(function (k) { return rec.hits[k].enemyHitsPlayer && rec.hits[k].playerHitsEnemy; }));
+      out.diffs[diffs[d]] = rec;
+    }
+    out.pass = Object.keys(out.diffs).every(function (k) { return out.diffs[k].pass; });
+    return out;
+  };
+
   window.__qaPack = function () {
     window.__skipTutorial = true;
     previewFreeze = 0;
