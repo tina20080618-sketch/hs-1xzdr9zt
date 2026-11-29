@@ -872,13 +872,22 @@
     var idx = currentStage().idx;
     return [0.34, 0.40, 0.45, 0.50][idx] || 0.50;
   }
+  function playerWalkY() {
+    /* Original high walking lane from 74d97cb / 75a6319 / 27d0daa:
+       feet at min(floorY()-4, cssH * 0.50). That was the start/over/win formula,
+       and it was also the in-game lane because resetPlay called placePlayer()
+       before state became "play". Do not park 花生 on the bottom floor. */
+    return Math.min(floorY() - 4, cssH * 0.50);
+  }
+  function dropRestY() {
+    return playerWalkY() - 36;
+  }
   function spriteCap() {
     var cap = playAreaH() * stageHeightFrac();
-    if (state === "start" || state === "over" || state === "win") {
-      /* Keep the figure in the clear band above the overlay text. */
-      var slot = Math.max(80, cssH * 0.50 - (playTop() + 8));
-      cap = Math.min(cap, slot);
-    }
+    /* Always fit between the HUD and the high lane so a tall 超級 + puffy costume
+       shrinks instead of being cropped or shoved down to the floor. */
+    var slot = Math.max(80, playerWalkY() - (playTop() + 8));
+    cap = Math.min(cap, slot);
     return cap;
   }
   function fitScale() {
@@ -901,18 +910,8 @@
   }
   function placePlayer() {
     var m = playerEdgeMargin();
-    var h = spriteH();
-    var headMin = playTop() + 8;
-    var floor = floorY() - 4;
-    if (state === "start" || state === "over" || state === "win") {
-      var feetPref = Math.min(floor, cssH * 0.50);
-      var lo = Math.min(headMin + h, floor);
-      player.y = clamp(feetPref, lo, floor);
-    } else {
-      /* Feet stay on the painted ground. */
-      player.y = floor;
-    }
-    if (player.y > floor) player.y = floor;
+    /* Official lane is the original high walk line, in every state. */
+    player.y = playerWalkY();
     player.x = clamp(player.x, m, cssW - m);
     window.__fitInfo = {
       cssW: cssW, cssH: cssH, state: state,
@@ -3689,7 +3688,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
     return best;
   }
-  /* GUIDE_V3 */ /* GUIDE_V3_QA2 */ /* GUIDE_V3_DROP */ /* GUIDE_V3_FIX2 */
+  /* GUIDE_V3 */ /* GUIDE_V3_QA2 */ /* GUIDE_V3_DROP */ /* GUIDE_V3_FIX2 */ /* GUIDE_V3_LANE */
   var TUTORIAL_KEY = "huashengBananaV3TutorialDone";
   var guide = { on: 0, step: 0, force: 0, moved: 0, ate: 0, startX: 0, t: 0, dodged: 0, hit: 0, picked: 0, disrupt: 0, bossDodge: 0 };
   var seenIntro = {};
@@ -4017,26 +4016,26 @@ function drawFig(c, x, y, rot, scale, cut) {
     return h;
   }
   function spawnRockAt(x, falling) {
-    var floor = floorY();
+    var lane = playerWalkY();
     if (falling) {
       spawnHazard({ type: "fallRock", x: x, y: playTop() - 10, vy: 280, r: 28, land: 1, warn: 0, dur: hazardDur() + 0.8 });
     } else {
-      spawnHazard({ type: "rock", x: x, y: floor, r: 28, dur: hazardDur() });
+      spawnHazard({ type: "rock", x: x, y: lane, r: 28, dur: hazardDur() });
     }
   }
   function spawnLogAt(x) {
     spawnHazard({ type: "fallLog", x: x, y: playTop() - 16, vy: 260, r: 36, w: 70, land: 1, dur: hazardDur() + 1, warn: 0 });
   }
   function spawnPuddleAt(x) {
-    spawnHazard({ type: "puddle", x: x, y: floorY(), r: 62, dur: hazardDur() + 0.6 });
+    spawnHazard({ type: "puddle", x: x, y: playerWalkY(), r: 62, dur: hazardDur() + 0.6 });
   }
   function spawnSnakeCoil(x, fruit) {
-    var h = spawnHazard({ type: "snakeCoil", x: x, y: floorY(), r: 52, w: 120, dur: hazardDur(), fruit: fruit || null });
+    var h = spawnHazard({ type: "snakeCoil", x: x, y: playerWalkY(), r: 52, w: 120, dur: hazardDur(), fruit: fruit || null });
     if (fruit) fruit.locked = 1;
     return h;
   }
   function tickHazards(dt) {
-    var floor = floorY(), i, h;
+    var lane = playerWalkY(), i, h;
     if (puddleSlowT > 0) puddleSlowT -= dt;
     if (quakeT > 0) quakeT -= dt;
     for (i = hazards.length - 1; i >= 0; i--) {
@@ -4044,8 +4043,13 @@ function drawFig(c, x, y, rot, scale, cut) {
       h.t += dt;
       if (h.type === "fallRock" || h.type === "fallLog") {
         h.y += (h.vy || 260) * dt;
-        if (h.y >= floor - 4) {
-          h.y = floor;
+        if (!h.hitAir && Math.abs(h.x - player.x) < (h.w ? h.w * 0.5 : h.r) + hitRadius() * 0.8 &&
+            h.y >= player.y - spriteH() && h.y <= player.y + 10) {
+          if (typeof hitPlayerFromEnemy === "function") hitPlayerFromEnemy(h.x, h.y, !!h.fromBoss);
+          h.hitAir = 1;
+        }
+        if (h.y >= lane) {
+          h.y = lane;
           h.type = h.type === "fallLog" ? "log" : "rock";
           h.t = 0;
           if (audio.hitSfx) audio.hitSfx("bag");
@@ -4064,9 +4068,13 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (!hazards.length) return;
     var body = (typeof bodyScale === "function" ? 28 * bodyScale() : 28);
     var i, h, dx, lim, inPuddle = 0;
+    var lane = playerWalkY();
     for (i = 0; i < hazards.length; i++) {
       h = hazards[i];
       if (h.type === "fallRock" || h.type === "fallLog") continue;
+      if (h.y == null) h.y = lane;
+      /* Only the high walking lane — a floor-level leftover must not ghost-hit. */
+      if (Math.abs(h.y - lane) > 80) continue;
       dx = player.x - h.x;
       lim = (h.w ? h.w * 0.5 : h.r) + body * 0.55;
       if (h.type === "puddle") {
@@ -4097,16 +4105,17 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (!inPuddle && puddleSlowT < 0) puddleSlowT = 0;
   }
   function drawHazards() {
-    var floor = floorY(), i, h, pulse;
+    var lane = playerWalkY(), i, h, pulse, gy;
     for (i = 0; i < hazards.length; i++) {
       h = hazards[i];
+      gy = (h.y != null) ? h.y : lane;
       ctx.save();
       if (h.type === "fallRock" || h.type === "fallLog") {
-        /* shadow warning under landing */
+        /* shadow warning on 花生's high lane, not the empty floor */
         ctx.globalAlpha = 0.4;
         ctx.fillStyle = "rgba(20,10,0,0.55)";
         ctx.beginPath();
-        ctx.ellipse(h.x, floor - 4, h.type === "fallLog" ? 40 : 28, 12, 0, 0, Math.PI * 2);
+        ctx.ellipse(h.x, lane - 4, h.type === "fallLog" ? 40 : 28, 12, 0, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 1;
         ctx.fillStyle = h.type === "fallLog" ? "#6A4424" : "#8A6A3A";
@@ -4123,30 +4132,30 @@ function drawFig(c, x, y, rot, scale, cut) {
         ctx.fillStyle = "#7A5A34";
         ctx.strokeStyle = "#3A2810";
         ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.ellipse(h.x, floor - 12, 22, 16, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(h.x, gy - 12, 22, 16, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.fillStyle = "#9A7A50";
-        ctx.beginPath(); ctx.ellipse(h.x - 6, floor - 16, 8, 6, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.ellipse(h.x - 6, gy - 16, 8, 6, 0, 0, Math.PI * 2); ctx.fill();
       } else if (h.type === "log") {
         ctx.fillStyle = "#6A4424";
         ctx.strokeStyle = "#2A1808";
         ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.ellipse(h.x, floor - 14, 38, 14, -0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(h.x, gy - 14, 38, 14, -0.15, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.strokeStyle = "rgba(255,220,160,0.35)";
-        ctx.beginPath(); ctx.ellipse(h.x, floor - 14, 20, 6, -0.15, 0, Math.PI * 2); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(h.x, gy - 14, 20, 6, -0.15, 0, Math.PI * 2); ctx.stroke();
       } else if (h.type === "puddle") {
         pulse = 0.85 + 0.15 * Math.sin(decorT * 6);
         ctx.globalAlpha = 0.72;
         ctx.fillStyle = "rgba(40,130,180,0.55)";
         ctx.strokeStyle = "rgba(180,230,255,0.8)";
         ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.ellipse(h.x, floor - 4, h.r * pulse, 16, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.beginPath(); ctx.ellipse(h.x, gy - 4, h.r * pulse, 16, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
       } else if (h.type === "snakeCoil") {
         ctx.strokeStyle = "#6AAA3A";
         ctx.fillStyle = "rgba(80,160,40,0.45)";
         ctx.lineWidth = 8;
         ctx.lineCap = "round";
         ctx.beginPath();
-        ctx.ellipse(h.x, floor - 8, (h.w || 120) * 0.45, 12, 0, 0, Math.PI * 2);
+        ctx.ellipse(h.x, gy - 8, (h.w || 120) * 0.45, 12, 0, 0, Math.PI * 2);
         ctx.fill(); ctx.stroke();
       }
       ctx.restore();
@@ -4844,9 +4853,11 @@ function drawFig(c, x, y, rot, scale, cut) {
   function springToLane(mn, dur, gravity) {
     gravity = gravity || 1100;
     dur = Math.max(0.28, dur || 0.45);
-    var peakY = playerLaneY() + (mn.h || 80) * 0.42;
-    peakY = clamp(peakY, playTop() + 50, floorY() - 22);
-    var H = Math.max(90, (mn.y || floorY()) - peakY);
+    /* Peak the body (not just the feet) in 花生's high-lane torso.
+       Extra height covers Euler integration undershoot at 30–20fps. */
+    var peakY = playerLaneY() - (mn.h || 80) * 0.08;
+    peakY = clamp(peakY, playTop() + 40, playerWalkY() - 8);
+    var H = Math.max(140, (mn.y || floorY()) - peakY) * 1.16;
     mn.vy = -Math.sqrt(Math.max(1, 2 * gravity * H));
     mn.vx = (player.x - mn.x) / dur;
     mn.face = player.x >= mn.x ? 1 : -1;
@@ -4964,30 +4975,30 @@ function drawFig(c, x, y, rot, scale, cut) {
       phase: Math.random() * 4, variant: 0, scale: 1.35, sway: 0, homing: false,
       grounded: 0, life: 6.2, grace: 0.22, name: def.name
     });
-    floater(x, Math.max(120, floorY() - 170), "掉落武器：" + def.name + "！去撿！", "#FFE36A", 24);
+    floater(x, Math.max(playTop() + 40, playerWalkY() - 90), "掉落武器：" + def.name + "！去撿！", "#FFE36A", 24);
   }
   function minionWepHitsPlayer(it) {
     if (!it || (it.grace && it.grace > 0)) return false;
-    var rad = Math.max(88, spriteH() * 0.48);
+    var rad = Math.max(110, spriteH() * 0.55);
     var dx = it.x - player.x;
     var dy = it.y - (player.y - spriteH() * 0.28);
     return dx * dx + dy * dy < rad * rad;
   }
   function tickMinionWepItem(it, dt) {
-    var ground = floorY() - 40;
+    var rest = dropRestY();
     if (it.grace > 0) it.grace -= dt;
     it.life = (it.life == null ? 6.2 : it.life) - dt;
     if (!it.grounded) {
-      it.vy += 1100 * dt;
+      /* Seek 花生's high lane — fly up from a low corpse or settle down from mid-air. */
+      var dy = rest - it.y;
+      it.vy = it.vy * Math.max(0, 1 - 7 * dt) + dy * 10 * dt * 60 / 4;
       it.y += it.vy * dt;
       if (it.vx) { it.x += it.vx * dt; it.vx *= Math.max(0, 1 - 3 * dt); }
-      if (it.y >= ground) {
-        it.y = ground;
-        if (it.vy > 220) it.vy = -it.vy * 0.34;
-        else { it.vy = 0; it.vx = 0; it.grounded = 1; }
+      if (Math.abs(it.y - rest) < 18) {
+        it.y = rest; it.vy = 0; it.vx = 0; it.grounded = 1;
       }
     } else {
-      it.y = ground;
+      it.y = rest;
     }
     it.x = clamp(it.x, 40, cssW - 40);
   }
@@ -6490,7 +6501,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (shake > 0) shake -= dt;
       /* Keep 花生 moving during hit-stop — freezing the whole update caused mid-run stutter. */
       if (state === "play" || state === "boss") {
-        player.y = floorY() - 4;
+        player.y = playerWalkY();
         var hsM = (typeof playerEdgeMargin === "function") ? playerEdgeMargin() : Math.min(48, cssW * 0.13);
         var hsMul = tummyT > 0 ? 0.42 : 1;
         if (puddleSlowT > 0) hsMul *= 0.48;
@@ -6568,7 +6579,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (carriageDash.on && (state === "play" || state === "boss")) updateCarriageDash(dt);
     if (state === "play" || state === "boss") {
       timeAlive += dt;
-      player.y = floorY() - 4;
+      player.y = playerWalkY();
       if (pointerDown && !keys.left && !keys.right && (state === "play" || state === "boss")) {
         var nx = clamp(targetX, margin, cssW - margin);
         var prev = player.x;
@@ -7579,7 +7590,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       minions[0].x = cssW * 0.62; minions[0].y = floorY(); minions[0].state = "dead"; minions[0].t = 0.5;
       if (kind === "drop-ground") {
         spawnMinionWepDrop(minions[0]);
-        items[0].y = floorY() - 40; items[0].grounded = 1; items[0].vy = 0; items[0].grace = 1;
+        items[0].y = dropRestY(); items[0].grounded = 1; items[0].vy = 0; items[0].grace = 1;
         items[0].x = cssW * 0.68;
       } else if (kind === "pickup-popup") {
         items = [];
@@ -7670,6 +7681,22 @@ function drawFig(c, x, y, rot, scale, cut) {
       ln._airT = 0.22;
       ln._pose = "attack"; ln._poseT = 1;
       ln.warnLabel = "撲擊！"; ln.warnX = player.x; ln.warnR = 58; ln.warnShadow = 1;
+      lockPreview();
+      paintHud();
+      return window.__gameSnap();
+    }
+    if (kind === "hazard-lane") {
+      prepPreview();
+      difficulty = "hell"; startGame();
+      growth = 40; currentCostume = "cinderella"; collected.cinderella = 1;
+      if (typeof snapBackground === "function") snapBackground();
+      minions = []; items = []; floaters = [];
+      player.x = cssW * 0.58; placePlayer();
+      hazards = [];
+      spawnPuddleAt(cssW * 0.58);
+      spawnRockAt(cssW * 0.34, false);
+      spawnSnakeCoil(cssW * 0.22, null);
+      floater(player.x, player.y - spriteH() * 0.85, "踩到水窪，變慢了！", "#7EC8FF", 22);
       lockPreview();
       paintHud();
       return window.__gameSnap();
@@ -7883,7 +7910,10 @@ function drawFig(c, x, y, rot, scale, cut) {
         if (drops[0]) { drops[0].grace = 2.4; drops[0].x = cssW * 0.78; }
         for (i = 0; i < 40; i++) { player.x = 54; update(1 / 20); }
         drops = items.filter(function (it) { return it.type === "minionWep"; });
-        rec.landed = !!(drops[0] && drops[0].grounded && drops[0].y <= floorY() - 8 && drops[0].y >= floorY() - 90);
+        rec.dropY = drops[0] ? +drops[0].y.toFixed(1) : null;
+        rec.restY = +dropRestY().toFixed(1);
+        rec.grounded = !!(drops[0] && drops[0].grounded);
+        rec.landed = !!(drops[0] && drops[0].grounded && Math.abs(drops[0].y - dropRestY()) <= 18);
         rec.life = drops[0] ? +drops[0].life.toFixed(2) : 0;
         rec.stillVisible = drops.length === 1;
         if (drops[0]) { player.x = drops[0].x; placePlayer(); drops[0].grace = 0; }
@@ -7908,6 +7938,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     pointerDown = false; keys.left = false; keys.right = false; keyVel = 0;
     update(1 / 30);
     var floor = floorY();
+    var lane = playerWalkY();
     var rec = {
       mode: mode || "finish",
       startedTutorial: started,
@@ -7915,8 +7946,11 @@ function drawFig(c, x, y, rot, scale, cut) {
       state: state,
       feet: +player.y.toFixed(2),
       floor: +floor.toFixed(2),
-      onGround: Math.abs(player.y - (floor - 4)) <= 2,
-      belowFloor: player.y > floor + 1
+      walkLane: +lane.toFixed(2),
+      onHighLane: Math.abs(player.y - lane) <= 2,
+      stuckOnFloor: Math.abs(player.y - (floor - 4)) <= 8,
+      belowFloor: player.y > floor + 1,
+      formula: "min(floorY()-4, cssH*0.50)"
     };
     var i, margin, bound;
     /* keyboard right */
@@ -7966,13 +8000,16 @@ function drawFig(c, x, y, rot, scale, cut) {
       growth = stages[s];
       player.x = cssW * 0.25; placePlayer();
       keys.right = true; keys.left = false; keyVel = 0;
-      for (i = 0; i < 180; i++) { player.y = floorY() - 4; update(1 / 30); }
+      for (i = 0; i < 180; i++) update(1 / 30);
       margin = playerEdgeMargin();
       bound = cssW - margin;
       out.push({
         growth: stages[s], stage: currentStage().stage.name,
         x: +player.x.toFixed(2), bound: +bound.toFixed(2),
-        reached: player.x >= bound - 3, onGround: Math.abs(player.y - (floorY() - 4)) <= 2,
+        reached: player.x >= bound - 3,
+        onHighLane: Math.abs(player.y - playerWalkY()) <= 2,
+        stuckOnFloor: Math.abs(player.y - (floorY() - 4)) <= 8,
+        feet: +player.y.toFixed(2), walkLane: +playerWalkY().toFixed(2),
         margin: +margin.toFixed(2)
       });
     }
@@ -8004,8 +8041,11 @@ function drawFig(c, x, y, rot, scale, cut) {
       floor = floorY();
       rec.playerY = +player.y.toFixed(2);
       rec.floor = +floor.toFixed(2);
-      rec.onGround = Math.abs(player.y - (floor - 4)) <= 2;
+      rec.walkLane = +playerWalkY().toFixed(2);
+      rec.onHighLane = Math.abs(player.y - playerWalkY()) <= 2;
+      rec.stuckOnFloor = Math.abs(player.y - (floor - 4)) <= 8;
       rec.laneY = +playerLaneY().toFixed(2);
+      rec.headVisible = (player.y - spriteH()) >= playTop() + 6;
 
       /* right edge */
       player.x = cssW * 0.3; placePlayer();
@@ -8125,21 +8165,53 @@ function drawFig(c, x, y, rot, scale, cut) {
         mn._rear = true; mn.hitLock = 0;
         hp0 = mn.hp;
         weaponCd = 0; punchCd = 0; shots = [];
+        mn.x = player.x + 24; mn.y = playerLaneY() + (mn.h || 80) * 0.35;
+        mn.vx = 0; mn.vy = 0; mn.hitLock = 0;
         if (kid === "fruit_fly") {
-          mn.state = "swoop"; mn.t = 0.5;
-          mn._sx = player.x; mn._sy = playerLaneY();
+          mn.state = "swoop"; mn.t = 0.7;
+          mn._sx = mn.x; mn._sy = mn.y;
           mn._tx = player.x; mn._ty = playerLaneY();
-          mn.x = player.x; mn.y = playerLaneY();
         }
         tryFire(true);
-        tick(18);
+        /* Advance shots only so the minion stays reared in the high lane (AI would drop it back to the floor). */
+        for (i = 0; i < 22; i++) updateShots(1 / 30);
         hitEnemy = mn.hp < hp0 || mn.hurtT > 0 || mn.state === "dead";
         rec.hits[kid] = { enemyHitsPlayer: !!hitPlayer, playerHitsEnemy: !!hitEnemy };
       });
 
-      rec.pass = !!(rec.onGround && rec.reachedRight && rec.moldOk && rec.poseOk &&
+      /* hazards must sit on / hit the high lane */
+      rec.hazards = {};
+      [["rock", function () { spawnRockAt(player.x, false); }],
+       ["puddle", function () { spawnPuddleAt(player.x); }],
+       ["snakeCoil", function () { spawnSnakeCoil(player.x, null); }],
+       ["log", function () { spawnLogAt(player.x); }]].forEach(function (row) {
+        boot(diffs[d], 70);
+        player.x = cssW * 0.5; placePlayer();
+        hazards = [];
+        row[1]();
+        var h0 = hazards[0];
+        var landedY = h0 && h0.y;
+        var slow0 = puddleSlowT, score0 = score, iframe0 = playerIFrameT, x0 = player.x;
+        tick(40);
+        var h1 = hazards[0];
+        var yLand = (h1 && h1.y != null) ? h1.y : landedY;
+        var affected = (row[0] === "puddle")
+          ? (puddleSlowT > slow0 || puddleSlowT > 0)
+          : (row[0] === "rock" || row[0] === "snakeCoil" || row[0] === "log")
+            ? (Math.abs(player.x - x0) > 2 || playerIFrameT > iframe0 || score < score0 || (h1 && Math.abs((h1.y||yLand) - playerWalkY()) <= 8 && Math.abs(h1.x - player.x) < 90))
+            : false;
+        rec.hazards[row[0]] = {
+          y: yLand != null ? +yLand.toFixed(1) : null,
+          lane: +playerWalkY().toFixed(1),
+          onLane: yLand != null && Math.abs(yLand - playerWalkY()) <= 10,
+          affected: !!affected
+        };
+      });
+
+      rec.pass = !!(rec.onHighLane && !rec.stuckOnFloor && rec.headVisible && rec.reachedRight && rec.moldOk && rec.poseOk &&
         Object.keys(rec.jumps).every(function (k) { return rec.jumps[k].reachedLane; }) &&
-        Object.keys(rec.hits).every(function (k) { return rec.hits[k].enemyHitsPlayer && rec.hits[k].playerHitsEnemy; }));
+        Object.keys(rec.hits).every(function (k) { return rec.hits[k].enemyHitsPlayer && rec.hits[k].playerHitsEnemy; }) &&
+        Object.keys(rec.hazards).every(function (k) { return rec.hazards[k].onLane && rec.hazards[k].affected; }));
       out.diffs[diffs[d]] = rec;
     }
     out.pass = Object.keys(out.diffs).every(function (k) { return out.diffs[k].pass; });
