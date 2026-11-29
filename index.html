@@ -2714,8 +2714,141 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (audio.hitSfx) audio.hitSfx(style);
     else audio.punch();
   }
+  function hintFamily(text) {
+    if (!text) return "";
+    var t = String(text);
+    if (/打不[動贏]|太小了|快躲|先長大|先吃香蕉|需要[中大]花生|碰到會扣分/.test(t)) return "too_small";
+    if (/可以打了|按「攻擊」|空白鍵/.test(t)) return "can_fight";
+    if (/掉落武器|撿到武器|撿起掉落/.test(t)) return "weapon";
+    if (/被搶走|搶香蕉/.test(t)) return "steal";
+    if (/發霉/.test(t)) return "mold";
+    if (/擋路|纏住/.test(t)) return "block";
+    if (/水窪|變慢了/.test(t)) return "puddle";
+    if (/拍飛|撞飛/.test(t)) return "swat";
+    if (/地面在震/.test(t)) return "quake";
+    if (/被撞到/.test(t)) return "contact";
+    if (/紅區|破綻|蓄大招|跺地/.test(t)) return "boss";
+    return "";
+  }
+  function cardFamily(step) {
+    if (step === 1) return "too_small";
+    if (step === 2) return "can_fight";
+    if (step === 3) return "weapon";
+    if (step === 5) return "boss";
+    return "";
+  }
+  function shouldSuppressFloater(text) {
+    var fam = hintFamily(text);
+    if (!fam) return false;
+    if (guide && guide.on) {
+      var cf = cardFamily(guide.step);
+      if (cf && cf === fam) return true;
+    }
+    /* Badge already carries can/can't-fight meaning — no extra floating text. */
+    if (fam === "too_small" || fam === "can_fight") return true;
+    return false;
+  }
+  function elBottomCss(id) {
+    var el = document.getElementById(id);
+    if (!el || !canvas) return 0;
+    var st = window.getComputedStyle(el);
+    if (!st || st.display === "none" || st.visibility === "hidden") return 0;
+    if (el.classList && !el.classList.contains("show") && (id === "guideCard" || id === "enemyIntro" || id === "bossLegend" || id === "bossWrap")) return 0;
+    var r = el.getBoundingClientRect();
+    var c = canvas.getBoundingClientRect();
+    if (!c.height) return 0;
+    return (r.bottom - c.top) * (cssH / c.height);
+  }
+  function uiTopReserve() {
+    var top = 112, i, ids = ["hud", "meters", "guideCard", "enemyIntro", "bossWrap", "bossLegend"];
+    for (i = 0; i < ids.length; i++) top = Math.max(top, elBottomCss(ids[i]) + 8);
+    return top;
+  }
+  function uiBottomReserve() { return 96; }
+  function measureFloater(f) {
+    var s = f.size || 20;
+    var w = Math.max(24, String(f.text || "").length * s * 0.98);
+    if (ctx && f.text) {
+      ctx.save();
+      ctx.font = "800 " + s + "px PingFang TC, Microsoft JhengHei, sans-serif";
+      w = Math.max(24, ctx.measureText(f.text).width);
+      ctx.restore();
+    }
+    return { w: w, h: s + 10 };
+  }
+  function rectsOverlap(a, b, pad) {
+    pad = pad == null ? 8 : pad;
+    return a.x < b.x + b.w + pad && a.x + a.w + pad > b.x && a.y < b.y + b.h + pad && a.y + a.h + pad > b.y;
+  }
+  function minionBadgeBox(mn) {
+    if (!mn || mn.state === "dead") return null;
+    var can = typeof canFightMinion === "function" ? canFightMinion(mn) : false;
+    var h = mn.h || 80;
+    var y = mn.y - h - 10;
+    var main = can ? "可以打！" : "打不贏，快躲！";
+    var w = Math.max(84, main.length * 15 + 18);
+    var bh = can ? 22 : 34;
+    return { x: mn.x - w / 2, y: y - bh, w: w, h: bh };
+  }
+  function floaterObstacles(skip) {
+    var rec = [], i, b, m2, f;
+    for (i = 0; i < minions.length; i++) {
+      b = minionBadgeBox(minions[i]);
+      if (b) rec.push(b);
+    }
+    for (i = 0; i < floaters.length; i++) {
+      f = floaters[i];
+      if (f === skip) continue;
+      m2 = measureFloater(f);
+      rec.push({ x: f.x - m2.w / 2, y: f.y - m2.h, w: m2.w, h: m2.h });
+    }
+    return rec;
+  }
+  function placeFloater(f) {
+    if (!f || !f.text) return;
+    var m = measureFloater(f);
+    var top = uiTopReserve();
+    var bot = cssH - uiBottomReserve();
+    var half = m.w / 2 + 6;
+    f.x = clamp(f.x, half, cssW - half);
+    f.y = clamp(f.y, top + m.h, bot);
+    var box = { x: f.x - m.w / 2, y: f.y - m.h, w: m.w, h: m.h };
+    var obs = floaterObstacles(f);
+    var tries, j, hit, dy;
+    for (tries = 0; tries < 18; tries++) {
+      hit = false;
+      for (j = 0; j < obs.length; j++) {
+        if (!rectsOverlap(box, obs[j], 8)) continue;
+        dy = box.y + box.h - obs[j].y + 10;
+        /* Prefer stacking above the obstacle (badge / other popup). */
+        f.y = f.y - Math.max(12, dy);
+        if (f.y < top + m.h) {
+          f.y = top + m.h;
+          f.x = clamp(f.x + (f.x < cssW * 0.5 ? 48 : -48), half, cssW - half);
+        }
+        f.x = clamp(f.x, half, cssW - half);
+        f.y = clamp(f.y, top + m.h, bot);
+        box = { x: f.x - m.w / 2, y: f.y - m.h, w: m.w, h: m.h };
+        hit = true;
+        break;
+      }
+      if (!hit) break;
+    }
+    f.x = clamp(f.x, half, cssW - half);
+    f.y = clamp(f.y, top + m.h, bot);
+  }
   function floater(x, y, text, color, size) {
-    floaters.push({ x: x, y: y, text: text, color: color || "#FFCC00", life: 1.1, size: size || 20 });
+    if (!text) return;
+    if (shouldSuppressFloater(text)) return;
+    var fam = hintFamily(text), i;
+    if (fam) {
+      for (i = 0; i < floaters.length; i++) {
+        if (hintFamily(floaters[i].text) === fam && floaters[i].life > 0.3) return;
+      }
+    }
+    var f = { x: x, y: y, text: text, color: color || "#FFCC00", life: 1.1, size: size || 20 };
+    placeFloater(f);
+    floaters.push(f);
   }
   function spawnPuffs(x, y) {
     for (var i = 0; i < 4; i++) {
@@ -2783,6 +2916,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       ctx.fillStyle = f.color;
       ctx.strokeStyle = "rgba(0,40,20,0.4)";
       ctx.lineWidth = 5;
+      placeFloater(f);
       ctx.textAlign = "center";
       ctx.strokeText(f.text, f.x, f.y);
       ctx.fillText(f.text, f.x, f.y);
@@ -3512,7 +3646,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (!it || it.type === "rotten" || it.type === "allen" || it.type === "costume") return;
     it.mold = 1;
   }
-  /* GUIDE_V3 */
+  /* GUIDE_V3 */ /* GUIDE_V3_QA2 */
   var TUTORIAL_KEY = "huashengBananaV3TutorialDone";
   var guide = { on: 0, step: 0, force: 0, moved: 0, ate: 0, startX: 0, t: 0, dodged: 0, hit: 0, picked: 0, disrupt: 0, bossDodge: 0 };
   var seenIntro = {};
@@ -3637,14 +3771,12 @@ function drawFig(c, x, y, rot, scale, cut) {
       minions = []; items = [];
       spawnMinion("A", "monkey");
       if (minions[0]) { minions[0].x = cssW * 0.72; minions[0].y = floorY(); minions[0].state = "chase"; minions[0].t = 0.4; minions[0]._guide = 1; }
-      floater(cssW * 0.5, cssH * 0.28, "太小了，快躲！碰到會扣分", "#FF8A8A", 24);
     } else if (step === 2) {
       growth = 28; paintHud();
       if (!minions.length || minions[0].state === "dead") {
         minions = []; spawnMinion("A", "monkey");
       }
       if (minions[0]) { minions[0].hp = minions[0].maxHp; minions[0].state = "chase"; minions[0].t = 0.8; minions[0].x = cssW * 0.7; minions[0]._guide = 1; }
-      floater(cssW * 0.5, cssH * 0.28, "可以打了！按「攻擊」或空白鍵", "#7DDA6A", 24);
     } else if (step === 3) {
       /* weapon should drop when dummy dies; if already dead ensure a drop */
       var has = false, i;
@@ -3662,7 +3794,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       startBoss();
       bossIntro = 0.3;
       grab = 0;
-      showBossLegend(6);
+      /* Card already explains dodge / crit / ult — keep the 3-icon legend hidden during the tutorial step. */
     }
   }
   function tickGuide(dt) {
@@ -3698,6 +3830,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
   }
   function showEnemyIntro(kind) {
+    if (guide && guide.on) return;
     if (!kind || seenIntro[kind]) return;
     seenIntro[kind] = 1;
     introKind = kind;
@@ -4061,9 +4194,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     var hm = difficulty === "hell" ? 1.35 : difficulty === "hard" ? 1.2 : 1;
     if (last && !guide.on) { last.hp = Math.round(last.hp * hm); last.maxHp = last.hp; }
     if (typeof showEnemyIntro === "function") showEnemyIntro(last.kind);
-    if (st < 1 && minionHintT <= 0) {
-      showMinionHint("太小了打不贏，先吃香蕉長大！");
-    }
+    /* Badge already says 打不贏 / 可以打 — no extra spawn hint. */
   }
   function showMinionHint(msg) {
     if (minionHintT > 0) return;
@@ -4455,8 +4586,10 @@ function drawFig(c, x, y, rot, scale, cut) {
       var mn = minions[i];
       if (mn.state !== "telegraph" && mn.state !== "coil" && mn.state !== "dig" && mn.state !== "coilBlock") continue;
       var pulse = 0.5 + 0.5 * Math.sin(decorT * 10);
-      var wx = mn.warnX || player.x, wr = mn.warnR || 50;
-      var label = mn.warnLabel || "躲開！";
+      var wx = (mn.warnX != null) ? mn.warnX : (mn.x || player.x), wr = mn.warnR || 50;
+      var label = (mn.warnLabel == null)
+        ? ((mn.state === "coilBlock" || mn.state === "coil") ? "" : "躲開！")
+        : mn.warnLabel;
       ctx.save();
       if (mn.kind === "fruit_fly") {
         ctx.globalAlpha = 0.38 + 0.28 * pulse;
@@ -4523,11 +4656,23 @@ function drawFig(c, x, y, rot, scale, cut) {
       }
       var ly = Math.min(floor - 86, (mn.y - mn.h) - 18);
       if (mn.kind === "fruit_fly") ly = Math.min(ly, player.y - spriteH() - 10);
-      ctx.globalAlpha = 0.96;
-      ctx.fillStyle = "#FFE36A";
-      ctx.font = "bold 20px sans-serif";
-      ctx.textAlign = "center";
-      ctx.fillText(label, wx, ly);
+      var bb = minionBadgeBox(mn);
+      if (bb) ly = Math.min(ly, bb.y - 8);
+      /* Badge already says 打不贏／快躲 — don't paint a same-meaning telegraph line over it. */
+      var skipLab = !label;
+      if (!skipLab && typeof hintFamily === "function" && hintFamily(label) === "too_small") skipLab = true;
+      if (!skipLab && typeof canFightMinion === "function" && !canFightMinion(mn) && /躲/.test(label)) skipLab = true;
+      if (!skipLab && guide && guide.on && typeof cardFamily === "function" && cardFamily(guide.step) && cardFamily(guide.step) === hintFamily(label)) skipLab = true;
+      if (!skipLab && label) {
+        ctx.globalAlpha = 0.96;
+        ctx.fillStyle = "#FFE36A";
+        ctx.font = "bold 20px sans-serif";
+        ctx.textAlign = "center";
+        var lw = ctx.measureText(label).width;
+        wx = clamp(wx, lw / 2 + 8, cssW - lw / 2 - 8);
+        ly = Math.max(ly, uiTopReserve() + 16);
+        ctx.fillText(label, wx, ly);
+      }
       ctx.restore();
     }
   }
@@ -4838,9 +4983,9 @@ function drawFig(c, x, y, rot, scale, cut) {
     function bossPhase2At() { return difficulty === "hell" ? 0.60 : 0.50; }
   function bossHpFor() {
     var L = level || 1, p = monsterPower || 0;
-    if (difficulty === "easy") return 1600 + L * 90 + Math.round(p * 100);
-    if (difficulty === "hard") return 2600 + L * 130 + Math.round(p * 130);
-    if (difficulty === "hell") return 2050 + L * 90 + Math.round(p * 90);
+    if (difficulty === "easy") return 1760 + L * 90 + Math.round(p * 100);
+    if (difficulty === "hard") return 2240 + L * 110 + Math.round(p * 110);
+    if (difficulty === "hell") return 2100 + L * 130 + Math.round(p * 130);
     return 2300 + L * 110 + Math.round(p * 120);
   }
   function clampBossX() {
@@ -4952,18 +5097,18 @@ function drawFig(c, x, y, rot, scale, cut) {
     clampBossX();
   }
   function bossWarnLabel() {
+    /* Tutorial card already says 紅區要躲 — keep only the red zone visual. */
+    if (guide && guide.on) return "";
     if (bossAtk.kind === "slam") return "跺地！";
     if (bossAtk.kind === "sweep") return "橫掃！";
     if (bossAtk.kind === "throw") return "飛斧！";
     if (bossAtk.kind === "fissure") return "裂地！";
+    if (bossAtk.kind === "log") return "躲開！";
     return "躲開！";
   }
   function bossLabelY(zx) {
-    var floor = floorY();
-    var ly = floor - 88;
-    var top = monster.y - 210 * (monster.sc || 1);
-    if (Math.abs(monster.x - zx) < 120) ly = Math.min(ly, top - 12);
-    return ly;
+    /* Keep the attack name just above the red zone, not mid-torso where popups live. */
+    return floorY() - 72;
   }
 
   function tickBossFight(dt) {
@@ -5133,7 +5278,8 @@ function drawFig(c, x, y, rot, scale, cut) {
     audio.boss();
     if (bossLab) bossLab.textContent = "大猩猩老大";
     if (typeof showEnemyIntro === "function") showEnemyIntro("gorilla");
-    if (typeof showBossLegend === "function") showBossLegend(guide && guide.on ? 8 : 4.5);
+    /* Tutorial card already covers dodge / crit / ult; show the 3-icon legend only in the real fight. */
+    if (!(guide && guide.on) && typeof showBossLegend === "function") showBossLegend(4.5);
     paintHud();
     paintUltHud();
     paintWeaponHud();
@@ -6955,7 +7101,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (ts === 1) {
         growth = 6; player.x = cssW * 0.28; placePlayer();
         spawnMinion("A", "monkey");
-        if (minions[0]) { minions[0].x = cssW * 0.72; minions[0].y = floorY(); minions[0].state = "telegraph"; minions[0].t = 0.4; minions[0].warnLabel = "太小了，快躲！"; minions[0].warnX = cssW * 0.72; }
+        if (minions[0]) { minions[0].x = cssW * 0.72; minions[0].y = floorY(); minions[0].state = "telegraph"; minions[0].t = 0.4; minions[0].warnX = cssW * 0.72; minions[0].warnLabel = ""; }
       }
       if (ts === 2) {
         growth = 40; currentCostume = null; player.x = cssW * 0.30; placePlayer();
@@ -6977,7 +7123,10 @@ function drawFig(c, x, y, rot, scale, cut) {
         floater(cssW * 0.78, cssH * 0.62, "擋路了！", "#FFD0A0", 20);
       }
       if (ts === 5) {
-        growth = 88; startBoss(); bossIntro = 0; showBossLegend(8);
+        growth = 88; startBoss(); bossIntro = 0;
+        var _leg = document.getElementById("bossLegend");
+        if (_leg) _leg.classList.remove("show");
+        bossLegendT = 0;
         bossAtk.phase = "telegraph"; bossAtk.kind = "slam"; bossAtk.zones = [{ type: "circle", x: cssW * 0.38, r: 72 }];
         monster.x = cssW * 0.38; monster.y = floorY();
         player.x = cssW * 0.80; placePlayer();
@@ -7063,7 +7212,6 @@ function drawFig(c, x, y, rot, scale, cut) {
         bossAtk.phase = "telegraph"; bossAtk.kind = "log"; bossAtk.zones = [{ type: "circle", x: cssW * 0.58, r: 40, log: 1 }];
         hazards = [];
         spawnHazard({ type: "fallLog", x: cssW * 0.58, y: cssH * 0.40, vy: 0, r: 36, w: 70, dur: 3 });
-        floater(cssW * 0.58, cssH * 0.34, "木頭砸下來！", "#FFD0A0", 22);
       } else {
         showBossLegend(8);
         bossAtk.phase = "act"; bossAtk.kind = "slam"; bossAtk.zones = [{ type: "circle", x: cssW * 0.40, r: 72 }];
