@@ -1110,82 +1110,97 @@
     c.restore();
   }
 
-  function drawRottenBanana(c, x, y, rot, scale, t) {
+    function drawRottenBanana(c, x, y, rot, scale, t) {
     c.save();
-    c.translate(x, y);
-    c.rotate(rot);
+    /* Visual wobble only — hitbox stays on it.x / it.y. */
+    c.translate(x + Math.sin(t * 7.2) * 3.2, y);
+    c.rotate(rot + Math.sin(t * 5.4) * 0.14);
     c.scale(scale, scale);
-    var w = 42, h = 68;
+
+    /* Dark sickly halo so it reads against the jungle. */
+    c.save();
+    c.globalAlpha = 0.28;
+    var halo = c.createRadialGradient(0, 0, 6, 0, 0, 44);
+    halo.addColorStop(0, "rgba(40, 70, 20, 0.9)");
+    halo.addColorStop(1, "rgba(20, 30, 10, 0)");
+    c.fillStyle = halo;
+    c.beginPath();
+    c.arc(0, 0, 44, 0, Math.PI * 2);
+    c.fill();
+    c.restore();
+
+    var w = 44, h = 72;
     bananaShape(c, w, h);
     var g = c.createLinearGradient(-16, -24, 18, 28);
-    g.addColorStop(0, "#6B4A1E");
-    g.addColorStop(0.25, "#3A2410");
-    g.addColorStop(0.55, "#2A1A10");
-    g.addColorStop(1, "#1A1008");
+    g.addColorStop(0, "#2A2814");
+    g.addColorStop(0.2, "#1A140C");
+    g.addColorStop(0.45, "#0C0A08");
+    g.addColorStop(0.75, "#15180C");
+    g.addColorStop(1, "#050403");
     c.fillStyle = g;
     c.fill();
+    c.strokeStyle = "rgba(20, 40, 10, 0.85)";
+    c.lineWidth = 2;
+    c.stroke();
 
-    // leftover yellow patches
-    c.fillStyle = "rgba(210, 170, 40, 0.55)";
-    c.beginPath();
-    c.ellipse(-4, -12, 8, 7, -0.4, 0, Math.PI * 2);
-    c.fill();
-    c.beginPath();
-    c.ellipse(8, 8, 6, 5, 0.3, 0, Math.PI * 2);
-    c.fill();
-
-    // blotches
-    c.fillStyle = "rgba(10, 8, 6, 0.8)";
-    [[0, 0, 7, 5], [8, -14, 5, 4], [-6, 14, 6, 4.5], [4, 20, 4, 3], [-2, -22, 4, 3.5], [10, 2, 3.5, 3]].forEach(function (p) {
+    /* Mold, not leftover yellow (yellow made it look like a good banana). */
+    c.fillStyle = "rgba(70, 110, 30, 0.72)";
+    [[-6, -10, 7, 5], [7, 10, 6, 4.5], [0, 18, 5, 3.5]].forEach(function (p) {
+      c.beginPath();
+      c.ellipse(p[0], p[1], p[2], p[3], 0.4, 0, Math.PI * 2);
+      c.fill();
+    });
+    c.fillStyle = "rgba(8, 6, 4, 0.92)";
+    [[1, 0, 8, 6], [9, -16, 6, 5], [-7, 16, 7, 5], [5, 24, 5, 3.5], [-3, -24, 5, 4], [11, 4, 4, 3.2], [-10, 4, 4.5, 3]].forEach(function (p) {
       c.beginPath();
       c.ellipse(p[0], p[1], p[2], p[3], 0.3, 0, Math.PI * 2);
       c.fill();
     });
 
-    c.fillStyle = "#1A1208";
+    c.fillStyle = "#080604";
     c.beginPath();
-    c.moveTo(-8, -30);
-    c.quadraticCurveTo(-2, -40, 3, -38);
-    c.quadraticCurveTo(1, -30, -3, -28);
+    c.moveTo(-8, -32);
+    c.quadraticCurveTo(-2, -44, 4, -40);
+    c.quadraticCurveTo(1, -32, -3, -30);
     c.closePath();
     c.fill();
     c.beginPath();
-    c.ellipse(4, 33, 5, 3.6, 0.5, 0, Math.PI * 2);
+    c.ellipse(4, 35, 5.5, 3.8, 0.5, 0, Math.PI * 2);
     c.fill();
 
-    // stink lines
-    c.strokeStyle = "rgba(120, 180, 80, 0.7)";
-    c.lineWidth = 1.5;
+    /* Strong stink lines */
+    c.strokeStyle = "rgba(160, 220, 70, 0.92)";
+    c.lineWidth = 2.4;
     c.lineCap = "round";
-    for (var i = 0; i < 3; i++) {
-      var sx = -10 + i * 8;
+    for (var i = 0; i < 5; i++) {
+      var sx = -14 + i * 7;
       c.beginPath();
-      c.moveTo(sx, -34);
-      c.bezierCurveTo(sx + 3, -42, sx - 3, -48, sx + 2, -56 - Math.sin(t * 3 + i) * 3);
+      c.moveTo(sx, -36);
+      c.bezierCurveTo(sx + 4, -46, sx - 4, -54, sx + 2, -64 - Math.sin(t * 3.2 + i) * 5);
       c.stroke();
     }
 
-    // flies
-    for (var f = 0; f < 2; f++) {
-      var a = t * 2.8 + f * Math.PI;
-      var fx = Math.cos(a) * 24;
-      var fy = -30 + Math.sin(a * 1.7) * 10;
-      c.fillStyle = "#222";
+    /* Buzzing flies */
+    for (var f = 0; f < 4; f++) {
+      var a = t * 3.1 + f * (Math.PI * 0.55);
+      var fx = Math.cos(a) * 28;
+      var fy = -34 + Math.sin(a * 1.6 + f) * 12;
+      c.fillStyle = "#111";
       c.beginPath();
-      c.ellipse(fx, fy, 3.2, 2.1, a, 0, Math.PI * 2);
+      c.ellipse(fx, fy, 3.6, 2.3, a, 0, Math.PI * 2);
       c.fill();
-      c.fillStyle = "rgba(200,220,255,0.7)";
+      c.fillStyle = "rgba(220, 235, 255, 0.8)";
       c.beginPath();
-      c.ellipse(fx - 3, fy - 2, 3, 1.6, -0.4, 0, Math.PI * 2);
+      c.ellipse(fx - 3.4, fy - 2.2, 3.4, 1.7, -0.45, 0, Math.PI * 2);
       c.fill();
       c.beginPath();
-      c.ellipse(fx + 3, fy - 2, 3, 1.6, 0.4, 0, Math.PI * 2);
+      c.ellipse(fx + 3.4, fy - 2.2, 3.4, 1.7, 0.45, 0, Math.PI * 2);
       c.fill();
     }
     c.restore();
   }
 
-  function drawFig(c, x, y, rot, scale, cut) {
+function drawFig(c, x, y, rot, scale, cut) {
     c.save();
     c.translate(x, y);
     c.rotate(rot);
@@ -1604,16 +1619,17 @@
   }
 
   function diffMods() {
-    if (difficulty === "easy")   return { fall: 0.78, interval: 1.28, drift: 0.48, rotten: 0,    allen: 0,    threat: 0.72, costume: 0.11 };
-    if (difficulty === "hard")   return { fall: 1.08, interval: 0.82, drift: 1.18, rotten: 1.2,  allen: 1.2,  threat: 1.15, costume: 0.08 };
-    if (difficulty === "hell")   return { fall: 1.18, interval: 0.70, drift: 1.35, rotten: 1.35, allen: 1.3,  threat: 1.25, costume: 0.08 };
-    return                               { fall: 1.00, interval: 1.00, drift: 0.88, rotten: 1,    allen: 1,    threat: 1.00, costume: 0.09 };
+    /* Fall multipliers are relative to the previous medium baseline (150 + time cap). */
+    if (difficulty === "easy")   return { fall: 0.55, interval: 1.55, drift: 0.48, rotten: 0,    allen: 0,    threat: 0.72, costume: 0.11 };
+    if (difficulty === "hard")   return { fall: 0.95, interval: 1.05, drift: 1.18, rotten: 1.2,  allen: 1.2,  threat: 1.15, costume: 0.08 };
+    if (difficulty === "hell")   return { fall: 1.10, interval: 0.92, drift: 1.35, rotten: 1.35, allen: 1.3,  threat: 1.25, costume: 0.08 };
+    return                               { fall: 0.75, interval: 1.25, drift: 0.88, rotten: 0.50, allen: 1,    threat: 1.00, costume: 0.09 };
   }
   function difficultyTune() {
     var t = timeAlive, lv = level, m = diffMods();
     return {
-      fall: (150 + Math.min(260, t * 6.5)) * (1 + (lv - 1) * 0.12) * m.fall,
-      interval: Math.max(0.42, (1.18 - t * 0.007) * (1 - (lv - 1) * 0.06) * m.interval),
+      fall: (150 + Math.min(120, t * 2.8)) * (1 + (lv - 1) * 0.06) * m.fall,
+      interval: Math.max(0.78, (1.32 - t * 0.0035) * (1 - (lv - 1) * 0.04) * m.interval),
       rotten: Math.min(0.24, (0.10 + t * 0.002 + (lv - 1) * 0.03) * m.rotten),
       allen: Math.min(0.14, (0.06 + (lv - 1) * 0.02) * m.allen),
       fig: 0.07,
@@ -1623,6 +1639,53 @@
     };
   }
 
+  function isGoodFruit(it) {
+    return it && it.type !== "rotten" && it.type !== "allen";
+  }
+  function pickSpawnX(type, vy) {
+    var margin = 36;
+    var lo = margin, hi = cssW - margin;
+    if (hi <= lo) return cssW * 0.5;
+    var mouth = mouthPos();
+    var startY = playTop() - 16;
+    var myTta = (mouth.y - startY) / Math.max(30, vy);
+    var bodyR = hitRadius();
+    var fruitGap = Math.max(bodyR + 36, 78);
+    var playerGap = Math.max(bodyR + 48, 88);
+    if (myTta < 2.4) playerGap = Math.max(playerGap, 110);
+
+    function blocked(x) {
+      if (type === "rotten" || type === "allen") {
+        if (Math.abs(x - player.x) < playerGap) return true;
+      }
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        var itTta = (mouth.y - it.y) / Math.max(30, it.vy || vy);
+        var closeInTime = Math.abs(itTta - myTta) < 0.9;
+        var sameCol = Math.abs(it.x - x) < fruitGap;
+        if (!closeInTime && !sameCol) continue;
+        if ((type === "rotten" || type === "allen") && isGoodFruit(it) && closeInTime && sameCol) return true;
+        if ((type === "rotten" || type === "allen") && it.type === "rotten" && sameCol && Math.abs(itTta - myTta) < 1.4) return true;
+        if (isGoodFruit({ type: type }) && it.type === "rotten" && closeInTime && sameCol) return true;
+      }
+      return false;
+    }
+
+    var tries = 20, x, i;
+    for (i = 0; i < tries; i++) {
+      x = rand(lo, hi);
+      if (!blocked(x)) return x;
+    }
+    var step = Math.max(16, fruitGap * 0.45);
+    var origin = player.x || (cssW * 0.5);
+    for (i = 1; i * step < cssW; i++) {
+      x = origin + i * step;
+      if (x <= hi && !blocked(x)) return x;
+      x = origin - i * step;
+      if (x >= lo && !blocked(x)) return x;
+    }
+    return null;
+  }
   function spawnItem() {
     var d = difficultyTune();
     var r = Math.random();
@@ -1635,16 +1698,25 @@
     else if (r < d.costume + d.rotten + d.allen + d.fig) type = "fig";
     else if (r < d.costume + d.rotten + d.allen + d.fig + d.golden) type = "golden";
     else type = "banana";
-    var m = 36;
+    var vy = d.fall * rand(0.85, 1.12) * (type === "costume" ? 0.85 : 1);
+    var x = pickSpawnX(type, vy);
+    if (x == null && (type === "rotten" || type === "allen")) {
+      type = "banana";
+      costumeId = null;
+      vy = d.fall * rand(0.85, 1.12);
+      x = pickSpawnX(type, vy);
+    }
+    if (x == null) x = rand(36, cssW - 36);
     items.push({
       type: type, costume: costumeId,
-      x: rand(m, cssW - m), y: playTop() - 16,
-      vy: d.fall * rand(0.85, 1.12) * (type === "costume" ? 0.85 : 1),
+      x: x, y: playTop() - 16,
+      vy: vy,
       rot: rand(-0.5, 0.5), rotv: rand(-1.6, 1.6),
       phase: rand(0, 10),
       variant: type === "fig" && Math.random() < 0.5 ? 1 : 0,
-      scale: type === "fig" ? 1.08 : type === "costume" ? 1.15 : 1,
-      sway: rand(0.6, 1.4), homing: false
+      scale: type === "fig" ? 1.08 : type === "costume" ? 1.15 : type === "rotten" ? 1.12 : 1,
+      sway: type === "rotten" ? 0 : rand(0.6, 1.4),
+      homing: false
     });
   }
 
@@ -2743,6 +2815,105 @@
     }
   }
 
+  window.__setTune = function (opts) {
+    opts = opts || {};
+    if (opts.difficulty) difficulty = opts.difficulty;
+    if (opts.timeAlive != null) timeAlive = opts.timeAlive;
+    if (opts.level != null) level = opts.level;
+    if (opts.growth != null) growth = opts.growth;
+    placePlayer();
+    return window.__tuneSnapshot();
+  };
+  window.__runRottenBotFrom = function (diff, seconds) {
+    difficulty = diff;
+    startGame();
+    spawnAcc = 0.15;
+    return window.__runRottenBot(seconds);
+  };
+  window.__tuneSnapshot = function () {
+    var d = difficultyTune();
+    var mouth = mouthPos();
+    var startY = playTop() - 16;
+    var dist = mouth.y - startY;
+    return {
+      difficulty: difficulty, timeAlive: timeAlive, level: level, growth: growth,
+      fall: d.fall, interval: d.interval, rotten: d.rotten,
+      mouthY: mouth.y, playTop: playTop(), startY: startY, dist: dist,
+      tta: dist / Math.max(1, d.fall),
+      cssW: cssW, cssH: cssH, stage: currentStage().stage.name,
+      hitR: hitRadius(), playerX: player.x
+    };
+  };
+  window.__runRottenBot = function (seconds) {
+    var acc = { good: 0, rotten: 0, allen: 0, forced: 0, spawnBad: 0, time: 0, ended: state };
+    var prevCatch = catchItem;
+    catchItem = function (it) {
+      if (it.type === "rotten") {
+        acc.rotten += 1;
+        var mouth = mouthPos();
+        var r = hitRadius();
+        for (var i = 0; i < items.length; i++) {
+          if (isGoodFruit(items[i]) && Math.abs(items[i].x - it.x) < r + 24) {
+            var tGood = (mouth.y - items[i].y) / Math.max(30, items[i].vy);
+            var tRot = (mouth.y - it.y) / Math.max(30, it.vy);
+            if (Math.abs(tGood - tRot) < 0.7) { acc.forced += 1; break; }
+          }
+        }
+      } else if (it.type === "allen") acc.allen += 1;
+      else acc.good += 1;
+      return prevCatch(it);
+    };
+    var prevSpawn = spawnItem;
+    spawnItem = function () {
+      var before = items.length;
+      prevSpawn();
+      if (items.length <= before) return;
+      var it = items[items.length - 1];
+      if (it.type !== "rotten") return;
+      var mouth = mouthPos();
+      var r = hitRadius();
+      var myTta = (mouth.y - it.y) / Math.max(30, it.vy);
+      if (Math.abs(it.x - player.x) < r + 40 && myTta < 2.4) acc.spawnBad += 1;
+      for (var i = 0; i < items.length - 1; i++) {
+        var other = items[i];
+        if (!isGoodFruit(other)) continue;
+        var tO = (mouth.y - other.y) / Math.max(30, other.vy);
+        if (Math.abs(other.x - it.x) < r + 28 && Math.abs(tO - myTta) < 0.9) acc.spawnBad += 1;
+      }
+    };
+    function steer() {
+      var mouth = mouthPos();
+      var best = null, bestT = 99;
+      for (var i = 0; i < items.length; i++) {
+        var it = items[i];
+        if (!isGoodFruit(it) || it.homing) continue;
+        var tta = (mouth.y - it.y) / Math.max(30, it.vy);
+        if (tta >= -0.08 && tta < bestT) { bestT = tta; best = it; }
+      }
+      if (!best) { keys.left = keys.right = false; return; }
+      var dx = best.x - player.x;
+      if (Math.abs(dx) < 8) { keys.left = keys.right = false; keyVel = 0; player.x = best.x; }
+      else if (dx < 0) { keys.left = true; keys.right = false; }
+      else { keys.left = false; keys.right = true; }
+    }
+    var dt = 1 / 60;
+    var steps = Math.max(1, Math.floor(seconds / dt));
+    pointerDown = false;
+    for (var s = 0; s < steps; s++) {
+      if (state !== "play") break;
+      steer();
+      update(dt);
+    }
+    catchItem = prevCatch;
+    spawnItem = prevSpawn;
+    keys.left = keys.right = false;
+    acc.time = timeAlive;
+    acc.ended = state;
+    acc.score = score;
+    acc.level = level;
+    acc.growth = growth;
+    return acc;
+  };
   function applyShot() {
     var params = new URLSearchParams(location.search);
     var shot = params.get("shot") || (location.hash === "#shot" ? "play" : "");
@@ -2847,6 +3018,22 @@
       monster.sc = 1.05 * player.scale; monster.peek = 0.05; monster.reach = 0.7;
       monster.tx = monster.x; monster.ty = monster.y;
       shark.x = monster.x - 40; shark.y = monster.y - 80 * monster.sc;
+      return;
+    }
+    if (shot === "rotten") {
+      difficulty = "medium";
+      paintDiff();
+      startGame();
+      score = 80; combo = 2; growth = 36; threat = 20; timeAlive = 12; level = 1;
+      spawnAcc = 99;
+      items = [
+        { type: "banana", costume: null, x: cssW * 0.30, y: cssH * 0.30, vy: 0, rot: -0.25, rotv: 0, phase: 0, variant: 0, scale: 1, sway: 0, homing: false },
+        { type: "rotten", costume: null, x: cssW * 0.64, y: cssH * 0.34, vy: 0, rot: 0.18, rotv: 0, phase: 1.2, variant: 0, scale: 1.12, sway: 0, homing: false },
+        { type: "golden", costume: null, x: cssW * 0.48, y: cssH * 0.18, vy: 0, rot: 0.3, rotv: 0, phase: 2, variant: 0, scale: 1, sway: 0, homing: false }
+      ];
+      player.x = cssW * 0.46;
+      placePlayer();
+      paintHud();
       return;
     }
     if (shot === "boss") {
