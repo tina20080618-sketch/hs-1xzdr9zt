@@ -54,10 +54,10 @@
       left: calc(12px + var(--safe-l)); right: calc(12px + var(--safe-r)); display: none; gap: 8px; z-index: 5; pointer-events: none;
     }
     #meters.show { display: flex; }
-    .meter { flex: 1; background: rgba(0, 40, 70, 0.55); border: 1px solid rgba(255, 204, 0, 0.35); border-radius: 10px; padding: 4px 8px 6px; color: #fff; }
+    .meter { flex: 1; background: rgba(0, 28, 52, 0.96); border: 1px solid #FFCC00; border-radius: 10px; padding: 4px 8px 6px; color: #fff; box-shadow: 0 2px 0 rgba(0,0,0,0.28); }
     .meter .lab { font-size: 11px; font-weight: 800; letter-spacing: 0.04em; margin-bottom: 3px; display: flex; justify-content: space-between; }
     .meter .lab b { color: var(--ikea-yellow); }
-    .bar { height: 9px; background: rgba(255,255,255,0.22); border-radius: 99px; overflow: hidden; }
+    .bar { height: 9px; background: #061624; border-radius: 99px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.35); }
     .bar i { display: block; height: 100%; width: 0%; border-radius: 99px; transition: width 0.2s ease; }
     #growthBar { background: linear-gradient(90deg, #FFE36A, #FFCC00); }
     #dangerBar { background: linear-gradient(90deg, #7DDA6A, #FFCC00, #FF6B4A); }
@@ -185,20 +185,25 @@
       position: absolute; left: 0; right: 0; bottom: 0; z-index: 7;
       display: none; pointer-events: none;
       height: calc(var(--pad-h) + var(--safe-b));
-      padding: 0 var(--safe-r) var(--safe-b) var(--safe-l);
+      padding: 0 8px var(--safe-b) 8px;
+      padding-left: calc(8px + var(--safe-l));
+      padding-right: calc(8px + var(--safe-r));
       justify-content: space-between; align-items: stretch;
     }
     #pads.show { display: flex; }
     #pads button {
       pointer-events: auto; touch-action: manipulation; appearance: none; border: 0;
-      width: 32%; min-width: 96px; background: rgba(0, 40, 70, 0.38);
+      width: 76px; min-width: 76px; max-width: 26%;
+      background: rgba(0, 32, 64, 0.28);
       color: var(--ikea-yellow); font-size: 28px; font-weight: 900; font-family: inherit;
-      border-top: 2px solid rgba(255, 204, 0, 0.35);
+      border-top: 2px solid rgba(255, 204, 0, 0.5);
+      border-radius: 16px 16px 0 0;
       text-shadow: 0 2px 0 rgba(0,0,0,0.35);
+      backdrop-filter: blur(2px);
     }
     #padL { border-top-right-radius: 16px; }
     #padR { border-top-left-radius: 16px; }
-    #pads button:active, #pads button.held { background: rgba(255, 204, 0, 0.45); color: var(--ikea-blue-dark); }
+    #pads button:active, #pads button.held { background: rgba(255, 204, 0, 0.4); color: var(--ikea-blue-dark); }
     #atkBtn {
       position: absolute;
       right: calc(10px + var(--safe-r));
@@ -687,9 +692,8 @@
     if (!butterflies.length) seedButterflies();
   }
   function floorY() {
-    /* Sit on the painted ground (do not raise 花生 for the on-screen pads).
-       This lowers the catch point and gives fruit more travel time. */
-    return cssH - (28 + safeInset("--safe-b", 0));
+    /* Sit 花生 on the painted ground, clearly above the on-screen control pads. */
+    return cssH - (safeInset("--pad-h", 62) + 10 + safeInset("--safe-b", 0));
   }
   function playTop() { return Math.max(86, cssH * 0.09) + 36; }
   function playAreaH() { return Math.max(80, floorY() - playTop()); }
@@ -1175,25 +1179,51 @@
     }
     if (id === "stage_pink" || id === "stage_blue") {
       var pk = id === "stage_pink";
-      fillPlay("#1A1028", "#140C22", "#0C0818");
-      fillFloor("#1A1428", "#0A0814");
-      /* stage platform */
-      ctx.fillStyle = pk ? "#3A2048" : "#1A2848";
+      /* Bright concert wash so fruit, rotten bananas and the monster stay readable on a phone. */
+      if (pk) {
+        fillPlay("#F8D4EC", "#F0B8DC", "#E8A0CC");
+        fillFloor("#E8B4D4", "#D898C0");
+      } else {
+        fillPlay("#D4ECFC", "#B8DEF8", "#9CCEEC");
+        fillFloor("#B4D8F4", "#8CBFE4");
+      }
+      var wash = ctx.createLinearGradient(0, top, 0, floor);
+      wash.addColorStop(0, pk ? "rgba(255,246,252,0.62)" : "rgba(244,252,255,0.64)");
+      wash.addColorStop(0.5, pk ? "rgba(255,230,246,0.22)" : "rgba(210,238,255,0.24)");
+      wash.addColorStop(1, "rgba(255,255,255,0)");
+      ctx.fillStyle = wash;
+      ctx.fillRect(0, top, w, floor - top);
+      ctx.fillStyle = pk ? "#F2C4E0" : "#C8E4F8";
       ctx.fillRect(0, floor - 18, w, 18);
-      /* lights */
+      ctx.fillStyle = "rgba(255,255,255,0.72)";
+      ctx.fillRect(0, floor - 18, w, 3);
       for (var i = 0; i < 5; i++) {
         var lx = w * (0.12 + i * 0.19);
-        var pulse = 0.35 + 0.25 * Math.sin(t * 4 + i);
-        var grd = ctx.createRadialGradient(lx, top + 8, 4, lx, top + 8, 80);
-        grd.addColorStop(0, pk ? "rgba(255,80,160," + (0.55 * pulse) + ")" : "rgba(80,160,255," + (0.55 * pulse) + ")");
-        grd.addColorStop(1, "rgba(0,0,0,0)");
+        var pulse = 0.7 + 0.3 * Math.sin(t * 4 + i);
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(lx - 14, top + 6);
+        ctx.lineTo(lx + 14, top + 6);
+        ctx.lineTo(lx + 90, floor - 4);
+        ctx.lineTo(lx - 90, floor - 4);
+        ctx.closePath();
+        var beam = ctx.createLinearGradient(lx, top, lx, floor);
+        beam.addColorStop(0, "rgba(255,255,255," + (0.58 * pulse) + ")");
+        beam.addColorStop(0.4, pk ? "rgba(255,170,220,0.28)" : "rgba(140,210,255,0.3)");
+        beam.addColorStop(1, pk ? "rgba(255,160,210,0.04)" : "rgba(120,200,255,0.04)");
+        ctx.fillStyle = beam;
+        ctx.fill();
+        ctx.restore();
+        var grd = ctx.createRadialGradient(lx, top + 8, 4, lx, top + 8, 120);
+        grd.addColorStop(0, pk ? "rgba(255,255,255," + (0.9 * pulse) + ")" : "rgba(255,255,255," + (0.9 * pulse) + ")");
+        grd.addColorStop(0.28, pk ? "rgba(255,140,200," + (0.55 * pulse) + ")" : "rgba(90,190,255," + (0.5 * pulse) + ")");
+        grd.addColorStop(1, "rgba(255,255,255,0)");
         ctx.fillStyle = grd;
-        ctx.beginPath(); ctx.arc(lx, top + 8, 80, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = pk ? "#FF80C0" : "#80C0FF";
-        ctx.beginPath(); ctx.arc(lx, top + 10, 6, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(lx, top + 8, 120, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = pk ? "#FFE8F6" : "#E8F6FF";
+        ctx.beginPath(); ctx.arc(lx, top + 10, 8, 0, Math.PI * 2); ctx.fill();
       }
-      /* crowd dots */
-      ctx.fillStyle = "rgba(255,255,255,0.15)";
+      ctx.fillStyle = pk ? "rgba(120,40,90,0.28)" : "rgba(24,56,96,0.28)";
       for (var i = 0; i < 18; i++) {
         ctx.beginPath();
         ctx.arc(12 + (i * 47) % (w - 24), floor - 6 + (i % 3), 3, 0, Math.PI * 2);
@@ -1299,7 +1329,7 @@
       }
     }
     if (spr) {
-      var mh = 152;
+      var mh = 200;
       var mw = mh * (spr.naturalWidth / spr.naturalHeight);
       if (typeof state !== "undefined" && state === "boss") { mh *= 1.08; mw *= 1.08; }
       ctx.save();
@@ -2199,6 +2229,7 @@ function drawFig(c, x, y, rot, scale, cut) {
   var bannerEl = document.getElementById("costumeBanner");
   var bannerT = 0;
   var goldBurstT = 0, speedBoostT = 0, beatPulse = 0;
+  var costumeLock = 0, costumeNextAt = 0, costumeLastAt = 0, costumeEver = 0, costumeBag = [], costumeSpawnLog = [];
   var nextSpawnX = null, cherryPairId = 0, pendingPair = null;
   var seagull = { on: false, t: 0, x: 0, y: 0, vx: 0, target: null, drop: false };
   var carriageDash = { on: false, t: 0, dur: 0.85, dir: 1, startX: 0, hit: false };
@@ -2611,17 +2642,103 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
     return null;
   }
+  function costumeTune() {
+    if (difficulty === "easy") return { min: 20, max: 40, lock: 3 };
+    if (difficulty === "hard") return { min: 24, max: 44, lock: 3 };
+    if (difficulty === "hell") return { min: 25, max: 45, lock: 3 };
+    return { min: 22, max: 42, lock: 3 };
+  }
+  function shuffleInPlace(arr) {
+    for (var i = arr.length - 1; i > 0; i--) {
+      var j = Math.floor(Math.random() * (i + 1));
+      var tmp = arr[i]; arr[i] = arr[j]; arr[j] = tmp;
+    }
+    return arr;
+  }
+  function refillCostumeBag() {
+    var ids = COSTUME_LIST.map(function (c) { return c.id; });
+    var ungot = ids.filter(function (id) { return !collected[id]; });
+    costumeBag = shuffleInPlace((ungot.length ? ungot : ids).slice());
+  }
+  function pickCostumeId() {
+    var wantNew = COSTUME_LIST.some(function (c) { return !collected[c.id]; });
+    var guard = 0;
+    while (guard++ < 40) {
+      if (!costumeBag.length) refillCostumeBag();
+      var id = costumeBag.shift();
+      if (!wantNew || !collected[id]) return id;
+    }
+    refillCostumeBag();
+    return costumeBag.shift() || COSTUME_LIST[0].id;
+  }
+  function costumeOnScreen() {
+    for (var i = 0; i < items.length; i++) if (items[i].type === "costume") return true;
+    return false;
+  }
+  function scheduleCostume() {
+    var t = costumeTune();
+    var from = costumeEver ? costumeLastAt : 0;
+    var target = from + t.min + rand(0, Math.max(0.5, t.max - t.min));
+    var earliest = timeAlive + Math.max(0, costumeLock);
+    if (target < earliest) target = earliest;
+    var pityAt = from + t.max;
+    if (target > pityAt) target = Math.max(earliest, pityAt);
+    costumeNextAt = target;
+  }
+  function resolveCostumeDrop() {
+    costumeLock = costumeTune().lock;
+    scheduleCostume();
+  }
+  function spawnCostumeNow(reason) {
+    if (costumeOnScreen()) return false;
+    var d = difficultyTune();
+    var vy = d.fall * rand(0.85, 1.12) * 0.85;
+    if (currentCostume === "snow_prince") vy *= 0.82;
+    var x = pickSpawnX("costume", vy);
+    if (x == null) x = rand(36, cssW - 36);
+    var id = pickCostumeId();
+    items.push({
+      type: "costume", costume: id,
+      x: x, y: playTop() - 16, vy: vy,
+      rot: rand(-0.5, 0.5), rotv: rand(-1.6, 1.6),
+      phase: rand(0, 10), variant: 0, scale: 1.15,
+      sway: rand(0.6, 1.4), homing: false, born: timeAlive
+    });
+    costumeLastAt = timeAlive;
+    costumeEver = 1;
+    costumeSpawnLog.push({ t: timeAlive, id: id, reason: reason || "scheduled" });
+    return true;
+  }
+  function tickCostumeScheduler(dt) {
+    if (state !== "play") return;
+    if (costumeLock > 0) costumeLock -= dt;
+    var sim = window.__simMode;
+    if (sim && sim.autoResolveCostume != null) {
+      var delay = sim.autoResolveCostume;
+      for (var i = items.length - 1; i >= 0; i--) {
+        if (items[i].type === "costume" && timeAlive - (items[i].born || 0) >= delay) {
+          items.splice(i, 1);
+          resolveCostumeDrop();
+        }
+      }
+    }
+    if (costumeOnScreen()) return;
+    if (costumeLock > 0) return;
+    var t = costumeTune();
+    var from = costumeEver ? costumeLastAt : 0;
+    var due = timeAlive >= costumeNextAt;
+    var pity = timeAlive >= from + t.max;
+    if (due || pity) spawnCostumeNow(pity && !due ? "pity" : "scheduled");
+  }
   function spawnItem() {
     var d = difficultyTune();
     var r = Math.random();
     var type, costumeId = null;
-    if (r < d.costume) {
-      type = "costume";
-      costumeId = COSTUME_LIST[Math.floor(Math.random() * COSTUME_LIST.length)].id;
-    } else if (r < d.costume + d.rotten) type = "rotten";
-    else if (r < d.costume + d.rotten + d.allen) type = "allen";
-    else if (r < d.costume + d.rotten + d.allen + d.fig) type = "fig";
-    else if (r < d.costume + d.rotten + d.allen + d.fig + d.golden) type = "golden";
+    /* Costumes use the paced scheduler, not the fruit mixer. */
+    if (r < d.rotten) type = "rotten";
+    else if (r < d.rotten + d.allen) type = "allen";
+    else if (r < d.rotten + d.allen + d.fig) type = "fig";
+    else if (r < d.rotten + d.allen + d.fig + d.golden) type = "golden";
     else type = "banana";
     var vy = d.fall * rand(0.85, 1.12) * (type === "costume" ? 0.85 : 1);
     if (currentCostume === "snow_prince") vy *= 0.82;
@@ -2762,6 +2879,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     audio.transform();
     paintWeaponHud();
     paintHud();
+    resolveCostumeDrop();
   }
 
   function catchItem(it) {
@@ -2862,6 +2980,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
     if (it.type === "allen" || it.type === "costume") {
       burst(mx, my, "#AAA", 8, "spark");
+      if (it.type === "costume") resolveCostumeDrop();
       return;
     }
     var add = it.type === "fig" ? 0.35 : it.type === "golden" ? 0.22 : 0.15;
@@ -2944,7 +3063,7 @@ function drawFig(c, x, y, rot, scale, cut) {
         x: originX, y: originY,
         vx: Math.cos(a) * def.speed,
         vy: Math.sin(a) * def.speed - (def.lob ? 240 : 0),
-        life: 2.4, spin: 0, going: 1, bounced: 0, hit: 0,
+        life: def.boomerang ? 3.6 : 2.4, spin: 0, going: 1, bounced: 0, hit: 0,
         dmg: def.dmg, knock: def.knock, area: def.area || 30,
         stun: def.stun || 0, boomerang: !!def.boomerang, bounce: def.bounce || 0, lob: !!def.lob,
         trail: [{ x: originX, y: originY }]
@@ -2955,12 +3074,12 @@ function drawFig(c, x, y, rot, scale, cut) {
 
   function monsterHitbox() {
     var sc = monster.sc || 1;
-    return { x: monster.x, y: monster.y - 70 * sc, r: 62 * sc };
+    return { x: monster.x, y: monster.y - 90 * sc, r: 78 * sc };
   }
   function applyShotHit(sh) {
-    if (sh.hit && !sh.boomerang) return;
+    if (sh.hit) return;
     sh.hit = 1;
-    var mx = monster.x, my = monster.y - 80 * (monster.sc || 1);
+    var mx = monster.x, my = monster.y - 90 * (monster.sc || 1);
     var hx = sh.x || mx, hy = sh.y || my;
     if (sh.stun) monsterStun = Math.max(monsterStun, sh.stun);
     if (state === "play") {
@@ -2989,23 +3108,40 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (sh.lob) sh.vy += 520 * dt;
       if (sh.boomerang) {
         sh._t = (sh._t || 0) + dt;
-        if (sh._t > 0.45 && sh.going > 0) {
-          sh.going = -1; sh.hit = 0;
-          sh.vx *= -0.85; sh.vy *= -0.85;
+        var spd = Math.sqrt(sh.vx * sh.vx + sh.vy * sh.vy) || 400;
+        if (sh.going > 0) {
+          var tdx = box.x - sh.x, tdy = box.y - sh.y;
+          var td = Math.sqrt(tdx * tdx + tdy * tdy) || 1;
+          sh.vx = tdx / td * spd;
+          sh.vy = tdy / td * spd;
+        } else {
+          var hx = player.x, hy = player.y - spriteH() * 0.55;
+          var rdx = hx - sh.x, rdy = hy - sh.y;
+          var rd = Math.sqrt(rdx * rdx + rdy * rdy) || 1;
+          sh.vx = rdx / rd * spd;
+          sh.vy = rdy / rd * spd;
+          if (rd < 28) { shots.splice(i, 1); continue; }
         }
       }
       sh.x += sh.vx * dt;
       sh.y += sh.vy * dt;
       if (!sh.trail) sh.trail = [];
       sh.trail.push({ x: sh.x, y: sh.y });
-      if (sh.trail.length > 6) sh.trail.shift();
+      if (sh.trail.length > 8) sh.trail.shift();
       if (sh.bounce && sh.y > floorY() - 8 && sh.vy > 0 && sh.bounced < sh.bounce) {
         sh.vy *= -0.7; sh.bounced++;
       }
       var dx = sh.x - box.x, dy = sh.y - box.y;
-      if ((state === "play" || state === "boss") && dx * dx + dy * dy < (box.r + sh.area) * (box.r + sh.area)) {
+      var inside = (state === "play" || state === "boss") && dx * dx + dy * dy < (box.r + sh.area) * (box.r + sh.area);
+      if (inside) {
         applyShotHit(sh);
+        if (sh.boomerang && sh.going > 0) sh.going = -1;
         if (!sh.boomerang) { shots.splice(i, 1); continue; }
+      } else if (sh.boomerang && sh.hit) {
+        sh.hit = 0;
+      }
+      if (sh.boomerang && sh.going > 0 && (sh.x < 12 || sh.x > cssW - 12 || sh.y < playTop() - 24 || sh.y > floorY() + 24)) {
+        sh.going = -1;
       }
       if (sh.life <= 0 || sh.x < -80 || sh.x > cssW + 80 || sh.y > cssH + 80) shots.splice(i, 1);
     }
@@ -3485,6 +3621,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     spawnAcc = 0.5; shake = 0; eatT = 0; tummyT = 0; punchT = 0; punchCd = 0; hurtT = 0;
     hitStopT = 0; hitFlashT = 0; weaponCdMax = 0.8; punchPoseDur = 0.42; impactRings = [];
     bannerT = 0; goldBurstT = 0; speedBoostT = 0; if (typeof carriageDash !== "undefined") carriageDash.on = false; if (typeof seagull !== "undefined") seagull.on = false; nextSpawnX = null; pendingPair = null;
+    costumeLock = 0; costumeLastAt = 0; costumeEver = 0; costumeBag = []; costumeSpawnLog = []; scheduleCostume();
     justStaged = 0; transformT = 0; grab = 0; bossHp = 0; bossIntro = 0;
     monsterStun = 0; weaponCd = 0.8;
     shark.active = false; shark.uses = 0; shark.cool = 2; shark._bossT = 0;
@@ -3607,7 +3744,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     } else if (state === "boss") {
       monster.tx = clamp(player.x + Math.max(160 * player.scale, spriteH() * 0.7 + 80), 80, cssW - 70);
       monster.ty = floor - 4;
-      monster.sc = (1.15 + Math.min(0.35, monsterPower * 0.25)) * player.scale;
+      monster.sc = (1.55 + Math.min(0.4, monsterPower * 0.25)) * player.scale * 1.15;
       monster.peek = bossIntro > 0 ? bossIntro * 0.3 : 0;
       monster.reach = 0.4 + (grab / 100) * 0.8;
     } else if (monsterStun > 0) {
@@ -3619,7 +3756,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       var edge = side > 0 ? cssW - 30 : 30;
       monster.tx = lerp(edge, player.x - side * (70 * bodyScale()), Math.pow(u, 0.75));
       monster.ty = lerp(floor + 18, floor - 2, u);
-      monster.sc = lerp(0.55, 1.0, u) * player.scale * 1.15 * power;
+      monster.sc = lerp(0.9, 1.4, u) * player.scale * 1.55 * power;
       monster.peek = (1 - u) * 0.7;
       monster.reach = u * 0.95;
     }
@@ -3783,13 +3920,16 @@ function drawFig(c, x, y, rot, scale, cut) {
     player.lean = lerp(player.lean, wantLean, clamp(8 * dt, 0, 1));
 
     if (state === "play") {
-      if (monsterStun <= 0) addThreat(difficultyTune().drift * dt);
-      if (threat >= 100) { caught(); return; }
+      if (!(window.__simMode && window.__simMode.freezeThreat)) {
+        if (monsterStun <= 0) addThreat(difficultyTune().drift * dt);
+        if (threat >= 100) { caught(); return; }
+      }
       spawnAcc -= dt;
       if (spawnAcc <= 0) {
-        spawnItem();
+        if (!(window.__simMode && window.__simMode.noFruit)) spawnItem();
         spawnAcc = difficultyTune().interval * rand(0.75, 1.15);
       }
+      tickCostumeScheduler(dt);
       for (var i = items.length - 1; i >= 0; i--) {
         var it = items[i];
         if (it.homing) {
@@ -3850,6 +3990,7 @@ function drawFig(c, x, y, rot, scale, cut) {
             addThreat(6);
             paintHud();
           }
+          if (it.type === "costume") resolveCostumeDrop();
           items.splice(i, 1);
         }
       }
@@ -4169,15 +4310,10 @@ function drawFig(c, x, y, rot, scale, cut) {
       paintWeaponHud();
     }
     function ensurePlay() {
-      if (opts.diff) {
-        difficulty = opts.diff;
-        if (typeof paintDiff === "function") paintDiff();
-      }
-      if (state !== "play" && state !== "boss") {
-        difficulty = opts.diff || difficulty || "medium";
-        if (typeof paintDiff === "function") paintDiff();
-        startGame();
-      }
+      if (opts.diff) difficulty = opts.diff;
+      else difficulty = difficulty || "medium";
+      if (typeof paintDiff === "function") paintDiff();
+      startGame();
       spawnAcc = 99;
       items = [];
       eatT = 0;
@@ -4215,15 +4351,18 @@ function drawFig(c, x, y, rot, scale, cut) {
       ensurePlay();
       wear(id);
       punchT = 0;
+      weaponCd = 9;
       player.x = cssW * 0.58;
       placePlayer();
       updateMonster(1);
-      monster.x = cssW * 0.24;
+      monster.x = cssW * 0.22;
       monster.y = floorY() - 2;
+      monster.sc = 1.85 * player.scale;
       monster.peek = 0.08;
       monster.reach = 0.55;
       monster.tx = monster.x; monster.ty = monster.y;
       threat = 62;
+      if (typeof paintHud === "function") paintHud();
       return window.__gameSnap();
     }
     if (kind === "dash") {
@@ -4241,22 +4380,71 @@ function drawFig(c, x, y, rot, scale, cut) {
       punchT = 0.8;
       return window.__gameSnap();
     }
-    if (kind === "hit") {
+    if (kind === "hit" || kind === "boomerang" || kind === "fight") {
       if (!opts.diff) opts.diff = "medium";
       ensurePlay();
-      wear(id);
-      player.x = cssW * 0.64;
+      wear(kind === "boomerang" ? "yellow_gingham" : id);
+      player.x = cssW * 0.68;
       placePlayer();
       updateMonster(1);
-      monster.x = cssW * 0.28;
+      monster.x = cssW * 0.22;
       monster.y = floorY() - 2;
-      monster.peek = 0.08;
-      monster.reach = 0.6;
+      monster.sc = 1.85 * player.scale;
+      monster.peek = 0.06;
+      monster.reach = 0.7;
       monster.tx = monster.x; monster.ty = monster.y;
-      threat = 72;
+      threat = 78;
       eatT = 0;
-      weaponCd = 0;
+      weaponCd = kind === "fight" ? 9 : 0;
       shots = [];
+      if (kind === "fight") {
+        items = [
+          { type: "banana", x: cssW * 0.46, y: cssH * 0.32, rot: -0.3, variant: 0, phase: 1, scale: 1.1, sway: 0, vy: 0, rotv: 0, homing: false },
+          { type: "rotten", x: cssW * 0.62, y: cssH * 0.26, rot: 0.2, variant: 0, phase: 2, scale: 1.12, sway: 0, vy: 0, rotv: 0, homing: false }
+        ];
+        punchT = 0;
+        if (typeof paintHud === "function") paintHud();
+        return window.__gameSnap();
+      }
+      if (kind === "boomerang" || id === "yellow_gingham") {
+        tryFire(true);
+        var boxB = monsterHitbox();
+        var originY = player.y - spriteH() * 0.62;
+        if (shots.length) {
+          shots[0].going = 1;
+          shots[0].hit = 0;
+          if (opts.phase === "approach") {
+            shots[0].x = player.x * 0.4 + boxB.x * 0.6;
+            shots[0].y = originY * 0.4 + boxB.y * 0.6;
+            shots[0].trail = [
+              { x: player.x, y: originY },
+              { x: (player.x + shots[0].x) / 2, y: (originY + shots[0].y) / 2 },
+              { x: shots[0].x, y: shots[0].y }
+            ];
+            punchT = Math.max(punchT, 0.4);
+            hitStopT = 1;
+            hitFlashT = 0;
+            if (typeof paintHud === "function") paintHud();
+            if (typeof paintCooldown === "function") paintCooldown();
+            return window.__gameSnap();
+          }
+          shots[0].x = boxB.x + 22;
+          shots[0].y = boxB.y;
+          shots[0].trail = [
+            { x: player.x, y: originY },
+            { x: (player.x + boxB.x) / 2, y: (originY + boxB.y) / 2 },
+            { x: shots[0].x, y: shots[0].y }
+          ];
+          applyShotHit(shots[0]);
+          shots[0].going = -1;
+        }
+        punchT = Math.max(punchT, 0.32);
+        hitStopT = 0.08;
+        hitFlashT = 0.16;
+        if (typeof paintHud === "function") paintHud();
+        if (typeof paintCooldown === "function") paintCooldown();
+        return window.__gameSnap();
+      }
       if (id === "cinder_prince") {
         startCarriageDash();
         carriageDash.t = carriageDash.dur * 0.55;
@@ -4266,7 +4454,7 @@ function drawFig(c, x, y, rot, scale, cut) {
         applyShotHit({ x: box.x, y: box.y, dmg: WEAPON_DEFS.cinder_prince.dmg, knock: WEAPON_DEFS.cinder_prince.knock, stun: 0, boomerang: false, hit: 0, style: "carriage" });
       } else {
         tryFire(true);
-        var hx = monster.x, hy = monster.y - 80 * (monster.sc || 1);
+        var hx = monster.x, hy = monster.y - 90 * (monster.sc || 1);
         if (shots.length) {
           for (var s = 0; s < shots.length; s++) {
             var ox = (s - (shots.length - 1) / 2) * 22;
@@ -4278,8 +4466,10 @@ function drawFig(c, x, y, rot, scale, cut) {
                 { x: shots[s].x, y: shots[s].y }
               ];
             }
+            shots[s].hit = 0;
           }
-          applyShotHit({ x: hx, y: hy, dmg: shots[0].dmg, knock: shots[0].knock, stun: shots[0].stun, boomerang: true, hit: 0, style: shots[0].style });
+          applyShotHit(shots[0]);
+          for (var s2 = 0; s2 < shots.length; s2++) shots[s2].hit = 1;
         } else {
           var def = WEAPON_DEFS[id] || { dmg: 8, knock: 6, style: "punch" };
           applyShotHit({ x: hx, y: hy, dmg: def.dmg, knock: def.knock, stun: def.stun || 0, boomerang: false, hit: 0, style: def.style });
@@ -4305,6 +4495,69 @@ function drawFig(c, x, y, rot, scale, cut) {
       return window.__gameSnap();
     }
     return window.__gameSnap();
+  };
+  window.__simCostumeSpawns = function (opts) {
+    opts = opts || {};
+    var seconds = opts.seconds || 180;
+    var rounds = opts.rounds || 3;
+    var diffs = opts.diffs || ["easy", "medium", "hard", "hell"];
+    var step = opts.step || 1 / 20;
+    var results = { diffs: {}, rounds: [] };
+    function gapsOf(log) {
+      var g = [];
+      for (var i = 1; i < log.length; i++) g.push(+(log[i].t - log[i - 1].t).toFixed(3));
+      if (!g.length) return { n: log.length, min: null, avg: null, max: null, gaps: g, first: log[0] ? log[0].t : null, ids: log.map(function (x) { return x.id; }), pity: log.filter(function (x) { return x.reason === "pity"; }).length };
+      var sum = 0, mn = g[0], mx = g[0];
+      for (var j = 0; j < g.length; j++) { sum += g[j]; if (g[j] < mn) mn = g[j]; if (g[j] > mx) mx = g[j]; }
+      return { n: log.length, min: +mn.toFixed(3), avg: +(sum / g.length).toFixed(3), max: +mx.toFixed(3), gaps: g, first: log[0].t, ids: log.map(function (x) { return x.id; }), pity: log.filter(function (x) { return x.reason === "pity"; }).length };
+    }
+    diffs.forEach(function (d) {
+      var allGaps = [];
+      var allLogs = [];
+      for (var r = 0; r < rounds; r++) {
+        difficulty = d;
+        window.__simMode = { freezeThreat: true, noFruit: true, autoResolveCostume: opts.resolve != null ? opts.resolve : 0.35 };
+        startGame();
+        collected = {};
+        costumeBag = [];
+        weaponCd = 99;
+        costumeSpawnLog = [];
+        scheduleCostume();
+        var acc = 0;
+        while (acc < seconds && state === "play") {
+          update(step);
+          acc += step;
+        }
+        var st = gapsOf(costumeSpawnLog.slice());
+        st.diff = d;
+        st.round = r;
+        st.tune = costumeTune();
+        st.ended = state;
+        st.timeAlive = +timeAlive.toFixed(3);
+        results.rounds.push(st);
+        allLogs = allLogs.concat(costumeSpawnLog);
+        allGaps = allGaps.concat(st.gaps);
+      }
+      var sum = 0, mn = allGaps[0], mx = allGaps[0];
+      for (var j = 0; j < allGaps.length; j++) { sum += allGaps[j]; if (allGaps[j] < mn) mn = allGaps[j]; if (allGaps[j] > mx) mx = allGaps[j]; }
+      var uniqueFirst = {};
+      results.rounds.filter(function (row) { return row.diff === d; }).forEach(function (row) {
+        row.ids.forEach(function (id) { uniqueFirst[id] = (uniqueFirst[id] || 0) + 1; });
+      });
+      results.diffs[d] = {
+        nSpawns: allLogs.length,
+        nGaps: allGaps.length,
+        min: allGaps.length ? +mn.toFixed(3) : null,
+        avg: allGaps.length ? +(sum / allGaps.length).toFixed(3) : null,
+        max: allGaps.length ? +mx.toFixed(3) : null,
+        firstAvg: +(results.rounds.filter(function (row) { return row.diff === d && row.first != null; }).reduce(function (a, row) { return a + row.first; }, 0) / rounds).toFixed(3),
+        pity: allLogs.filter(function (x) { return x.reason === "pity"; }).length,
+        ids: uniqueFirst,
+        tune: costumeTune()
+      };
+    });
+    window.__simMode = null;
+    return results;
   };
   window.__setTune = function (opts) {
     opts = opts || {};
