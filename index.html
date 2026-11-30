@@ -441,7 +441,7 @@
       <div class="new-record" id="newRecord">★ 新紀錄！</div>
       <div class="result" id="result" hidden></div>
       <div class="howto" id="howto">
-        <div>左右移動，接住香蕉長大。下面的小怪物不會擋路，打倒有獎勵。綠標「可以打！」，還不能打就先長大。</div>
+        <div>左右移動，接住香蕉長大。下面的小怪物會偷香蕉，打倒可以把香蕉搶回來。綠標「可以打！」，還不能打就先長大。</div>
         <div>按<b>攻擊</b>鈕或<b>空白鍵</b>攻擊，不會自動出招。</div>
         <div>頭目：<b>躲紅區</b>，破綻可暴擊，接香蕉蓄<b>大招</b>。</div>
       </div>
@@ -2509,6 +2509,10 @@ function drawFig(c, x, y, rot, scale, cut) {
   var bananasEaten = 0;
   var telegraphsStarted = 0;
   var qaLaneBreaches = 0, qaGoodInMark = 0, qaGoodLanded = 0, qaLaneBlockers = 0;
+  var qaSteals = 0, qaStealBack = 0;
+  var stealFX = [];
+  var stealHintT = 0;
+  var seenStealHint = 0;
   var playerBuffs = {}, bossBuffs = {};
   var qaBuffStats = { spawned: 0, bad: 0, good: 0, playerAte: 0, bossAte: 0, playerBad: 0, bossBad: 0 };
   var paceCalmT = 0;
@@ -2774,7 +2778,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (/打不[動贏]|太小了|快躲|先長大|先吃香蕉|需要[中大]花生|碰到會扣分/.test(t)) return "too_small";
     if (/可以打了|按「攻擊」|空白鍵/.test(t)) return "can_fight";
     if (/掉落武器|撿到武器|撿起掉落/.test(t)) return "weapon";
-    if (/被搶走|搶香蕉/.test(t)) return "steal";
+    if (/被搶走|搶香蕉|被偷了|搶回來|小怪會偷/.test(t)) return "steal";
     if (/發霉/.test(t)) return "mold";
     if (/擋路|纏住/.test(t)) return "block";
     if (/水窪|變慢了/.test(t)) return "puddle";
@@ -2899,7 +2903,7 @@ function drawFig(c, x, y, rot, scale, cut) {
         if (hintFamily(floaters[i].text) === fam && floaters[i].life > 0.3) return;
       }
     }
-    var important = /往旁邊閃|先走開|躲開了|莎莎哥哥/.test(String(text));
+    var important = /往旁邊閃|先走開|躲開了|莎莎哥哥|被偷了|搶回來|小怪會偷/.test(String(text));
     if (!important) {
       var live = 0, fi;
       for (fi = 0; fi < floaters.length; fi++) if (floaters[fi] && floaters[fi].life > 0.15) live++;
@@ -3726,12 +3730,18 @@ function drawFig(c, x, y, rot, scale, cut) {
   function tickEnemySequence(dt) {
     if (state !== "play") return;
     if (guide && guide.on) return;
-    var alive = 0, i;
+    var alive = 0, i, st = stageIdx();
     for (i = 0; i < minions.length; i++) if (minions[i].state !== "dead") alive++;
-    if (alive > 0) return;
+    if (alive > 0) {
+      if (st >= 3 && !enemyQueue.length) {
+        for (i = 0; i < minions.length; i++) {
+          if (minions[i] && minions[i].state !== "dead" && minions[i].state !== "leave") minions[i].state = "leave";
+        }
+      }
+      return;
+    }
     if (minions.length > 0) return;
     if (nextEnemyT > 0) { nextEnemyT -= dt; return; }
-    var st = stageIdx();
     if (enemyQueue.length) {
       var id = enemyQueue[0];
       var def = MINION_KINDS[id];
@@ -3770,7 +3780,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
     return best;
   }
-  /* GUIDE_V3 */ /* GUIDE_V3_QA2 */ /* GUIDE_V3_DROP */ /* GUIDE_V3_FIX2 */ /* GUIDE_V3_LANE */ /* GUIDE_V3_SASA */ /* GUIDE_V3_TEL */ /* GUIDE_V3_LOCK */ /* GUIDE_V3_PACE */ /* GUIDE_V3_FUN */ /* GUIDE_V3_BUFF */
+  /* GUIDE_V3 */ /* GUIDE_V3_QA2 */ /* GUIDE_V3_DROP */ /* GUIDE_V3_FIX2 */ /* GUIDE_V3_LANE */ /* GUIDE_V3_SASA */ /* GUIDE_V3_TEL */ /* GUIDE_V3_LOCK */ /* GUIDE_V3_PACE */ /* GUIDE_V3_FUN */ /* GUIDE_V3_BUFF */ /* GUIDE_V3_STEAL */
   var TUTORIAL_KEY = "huashengBananaV3TutorialDone";
   var guide = { on: 0, step: 0, force: 0, moved: 0, ate: 0, startX: 0, t: 0, dodged: 0, hit: 0, picked: 0, disrupt: 0, bossDodge: 0 };
   var seenIntro = {};
@@ -3783,17 +3793,17 @@ function drawFig(c, x, y, rot, scale, cut) {
   var quakeT = 0;
   var bossLegendT = 0;
   var ENEMY_BLURB = {
-    monkey: "會從下面搶掉下去的香蕉！想打再打，打倒有獎勵。",
-    fruit_fly: "會讓香蕉發霉！待在下面，不會擋路。",
-    snake: "會從下面噴到香蕉！不會擋路。",
-    honey_badger: "待在下面。困難以上偶爾從上面丟石頭，看到「！」就閃。",
-    leopard: "會拍飛掉下去的香蕉！不會撲上來。",
-    crocodile: "會把香蕉拍走！不會衝撞擋路。",
+    monkey: "會伸手搶香蕉！打牠把香蕉搶回來。",
+    fruit_fly: "會伸管偷香蕉或讓香蕉發霉！打牠搶回來。",
+    snake: "會吐舌頭搶香蕉！打牠搶回來。",
+    honey_badger: "會抓香蕉。困難以上偶爾從上面丟石頭，看到「！」就閃。",
+    leopard: "會揮爪搶香蕉！打牠搶回來。",
+    crocodile: "會拍搶香蕉！打牠搶回來。",
     gorilla: "會丟木頭、跺地。看紅區閃！"
   };
   var GUIDE_STEPS = [
     { icon: "🍌", line: "左右移動，接住香蕉長大！" },
-    { icon: "🚫", line: "碰到怪物不會扣分，也不會擋路。想打再打，打倒有獎勵！" },
+    { icon: "🚫", line: "碰到怪物不會扣分，也不會擋路。牠們會偷香蕉，打牠搶回來！" },
     { icon: "👊", line: "可以打了！按「攻擊」鈕或空白鍵" },
     { icon: "🎁", line: "撿起掉落的武器！" },
     { icon: "⚠️", line: "偶爾會有「！」和紅標記從上面砸下來，往旁邊閃。危險時莎莎哥哥會來幫忙" },
@@ -4418,7 +4428,8 @@ function drawFig(c, x, y, rot, scale, cut) {
       kind: def.id || kindId, tier: tier, name: def.name, hp: def.hp, maxHp: def.hp, needStage: def.needStage,
       x: x, y: floorY(), vx: 0, vy: 0, kbX: 0, kbY: 0, face: -side, h: def.h, speed: def.speed,
       state: "enter", t: 0, throwCd: rand(1.2, t.throwCd), hurtT: 0, steal: null, drop: def.drop,
-      hitLock: 0, swarm: def.swarm || 0, warnX: x, warnR: 50, _ph: rand(0, 8)
+      hitLock: 0, swarm: def.swarm || 0, warnX: x, warnR: 50, _ph: rand(0, 8),
+      greed: 0, _stolen: 0, _stolenPts: 0, _stealCd: difficulty === "easy" ? 1.15 : 0.7, liveT: 0
     });
     var last = minions[minions.length - 1];
     var hm = difficulty === "hell" ? 1.35 : difficulty === "hard" ? 1.2 : 1;
@@ -4467,6 +4478,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (mn.hurtT > 0) mn.hurtT -= dt;
       if (mn.hitLock > 0) mn.hitLock -= dt;
       if (mn._poseT > 0) mn._poseT -= dt;
+      if (mn._stealCd > 0) mn._stealCd -= dt;
       if (mn.hpShown == null) mn.hpShown = mn.hp;
       mn.hpShown += (mn.hp - mn.hpShown) * Math.min(1, 8 * dt);
       if (mn.state === "dead") {
@@ -4476,6 +4488,20 @@ function drawFig(c, x, y, rot, scale, cut) {
       }
       if (mn.kbX) { mn.x += mn.kbX * dt; mn.kbX *= Math.max(0, 1 - 6 * dt); if (Math.abs(mn.kbX) < 8) mn.kbX = 0; }
       if (mn.kbY) { mn.vy = (mn.vy || 0) + mn.kbY; mn.kbY = 0; }
+      if (mn.state !== "enter" && mn.state !== "telegraph" && mn.state !== "toss" && mn.state !== "dead" && mn.state !== "leave") {
+        mn.liveT = (mn.liveT || 0) + dt;
+        if (!(guide && guide.on) && mn.hurtT <= 0 && mn.liveT >= minionLeaveT()) mn.state = "leave";
+      }
+      if (mn.state === "leave") {
+        mn.y = minionStandY(mn, floor);
+        mn.x += (mn.x < cssW * 0.5 ? -1 : 1) * Math.max(90, mn.speed || 80) * 2.1 * dt;
+        var halfL = (mn.h || 80) * 0.35;
+        mn.x = mn.x; /* allow offscreen */
+        if (mn.y > floor) mn.y = floor;
+        if (typeof clampMinionBelowLane === "function") clampMinionBelowLane(mn);
+        if (mn.x < -90 || mn.x > cssW + 90) { minions.splice(i, 1); continue; }
+        continue;
+      }
       mn.face = (mn.state === "charge" || mn.state === "strike" || mn.state === "rush") && mn.vx ? (mn.vx >= 0 ? 1 : -1) : (player.x >= mn.x ? 1 : -1);
       if (mn.kind === "monkey") stepMonkey(mn, dt, mul, wind0, freq, floor);
       else if (mn.kind === "fruit_fly") stepFruitFly(mn, dt, mul, wind0, freq, floor);
@@ -4509,7 +4535,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (!mn || mn.state === "dead" || mn.state === "enter" || mn.state === "chase") continue;
       if (typeof isMinionWindup === "function" && isMinionWindup(mn)) return true;
       if (typeof isMinionStrike === "function" && isMinionStrike(mn)) return true;
-      if (mn.state === "steal" || mn.state === "infest" || mn.state === "toss" || mn.state === "spit" || mn.state === "swat") return true;
+      if (mn.state === "toss") return true;
     }
     if (hazards && hazards.length) {
       for (i = 0; i < hazards.length; i++) {
@@ -4631,8 +4657,458 @@ function drawFig(c, x, y, rot, scale, cut) {
   function laneClearY() {
     return playerWalkY() + 8;
   }
+  
   function fruitBelowLane(it) {
     return !!(it && it.y >= playerWalkY() + 8);
+  }
+  function peanutBodyR() {
+    /* Physical body only — not the generous catch radius — so reaches can
+       contest fruit beside 花生 without threading through her sprite. */
+    var r = 26;
+    if (typeof playerBodyHalfW === "function") {
+      var bw = playerBodyHalfW();
+      if (bw > 0) r = Math.max(r, bw);
+    }
+    return Math.min(36, r);
+  }
+  function peanutAlreadyCatching(it) {
+    /* Tight mouth priority: 花生 keeps what is already in her face. Minions may
+       still contest the outer generous halo and nearby falling fruit. */
+    if (!it) return false;
+    var mouth = (typeof mouthPos === "function") ? mouthPos() : { x: player.x, y: player.y - spriteH() * 0.55 };
+    var tight = 36;
+    if (typeof bodyScale === "function") tight *= bodyScale();
+    if (typeof fitScale === "function") tight *= fitScale();
+    if (it.y > player.y - 6) return false;
+    var dx = it.x - mouth.x, dy = it.y - mouth.y;
+    return dx * dx + dy * dy < tight * tight;
+  }
+  function fruitInPeanutColumn(x) {
+    return Math.abs((x || 0) - player.x) < peanutBodyR() + 10;
+  }
+  function reachCapY(tipX) {
+    /* Beside 花生: stretch high into the fruit corridor. Same column: legal tip
+       is drawn beside her; the snatch itself uses stealReadyY so it happens
+       ABOVE her catch circle (important on large desktop sprites). */
+    if (fruitInPeanutColumn(tipX)) return playerWalkY() + 8;
+    return stealReadyY();
+  }
+  function stealReadyY() {
+    var mouthY = (typeof mouthPos === "function") ? mouthPos().y : (player.y - spriteH() * 0.55);
+    var rad = (typeof hitRadius === "function") ? hitRadius() : 40;
+    var catchTop = mouthY - rad * 1.25 - 22;
+    /* Snatch as soon as the banana enters the corridor, always above her catch circle. */
+    var ready = playTop() + 16;
+    if (ready > catchTop - 12) ready = Math.max(playTop() + 6, catchTop - 12);
+    return ready;
+  }
+  function minionStandY(mn, floor) {
+    floor = floor == null ? floorY() : floor;
+    if (mn && mn.kind === "fruit_fly") {
+      var hover = 108 + 18 * Math.sin((typeof decorT !== "undefined" ? decorT : 0) * 3.4 + (mn._ph || 0));
+      return floor - hover;
+    }
+    return floor;
+  }
+  function fruitStealPts(it) {
+    if (!it) return 5;
+    if (it.type === "fig") return 15;
+    if (it.type === "golden") return 10;
+    return 5;
+  }
+  function isStealableFruit(it) {
+    if (!it) return false;
+    if (it.type !== "banana" && it.type !== "golden" && it.type !== "fig") return false;
+    if (it.locked || it.mold) return false;
+    if (it.refund || it.dodgeReward) return false;
+    if ((it.safeT || 0) > 0) return false;
+    return true;
+  }
+  function stealCooldown(mn) {
+    var greed = Math.min(5, (mn && mn.greed) || 0);
+    var base = difficulty === "easy" ? 5.2 : difficulty === "medium" ? 2.6 : difficulty === "hard" ? 1.6 : 1.2;
+    return base / (1 + greed * 0.18);
+  }
+  function minionLeaveT() {
+    if (difficulty === "easy") return 13;
+    if (difficulty === "medium") return 18;
+    if (difficulty === "hard") return 22;
+    return 24;
+  }
+  function pickStealTarget(mn) {
+    if (!mn || !items || !items.length) return null;
+    var best = null, bestS = 1e9, i, it, s, cap, nearP, nearM, coming, inCol, mouthY, headY;
+    mouthY = (typeof mouthPos === "function") ? mouthPos().y : (player.y - spriteH() * 0.55);
+    for (i = 0; i < items.length; i++) {
+      it = items[i];
+      if (!isStealableFruit(it)) continue;
+      if (typeof peanutAlreadyCatching === "function" && peanutAlreadyCatching(it)) continue;
+      if (it.y < playTop() + 4) continue;
+      inCol = fruitInPeanutColumn(it.x);
+      cap = reachCapY(it.x);
+      headY = player.y - spriteH();
+      /* Late approach in her column is hers. High fruit can still be yanked sideways. */
+      if (inCol && it.y >= headY - 4 && it.y < mouthY + 10) continue;
+      nearP = Math.abs(it.x - player.x);
+      nearM = Math.abs(it.x - mn.x);
+      coming = it.y < cap ? (cap - it.y) : 0;
+      if (nearM > cssW * 0.98) continue;
+      /* Prefer contestable fruit beside 花生, then already in reach, then closer to the minion. */
+      s = Math.abs(nearP - 80) * 0.4 + nearM * 0.35 + coming * 0.45;
+      if (!inCol && nearP < 170) s -= 70;
+      if (inCol) s += 25;
+      if (s < bestS) { bestS = s; best = it; }
+    }
+    return best;
+  }
+  function maybeShowStealHint() {
+    if (seenStealHint) return;
+    if (guide && guide.on) return;
+    seenStealHint = 1;
+    stealHintT = 4.4;
+  }
+  function commitSteal(mn, it) {
+    if (!mn || !it) return;
+    var idx = items.indexOf(it);
+    if (idx < 0) return;
+    var pts = fruitStealPts(it);
+    score = Math.max(0, score - pts);
+    mn._stolen = (mn._stolen || 0) + 1;
+    mn._stolenPts = (mn._stolenPts || 0) + pts;
+    mn.greed = Math.min(5, (mn.greed || 0) + 1);
+    mn._stealCd = stealCooldown(mn);
+    qaSteals = (qaSteals || 0) + 1;
+    stealFX.push({
+      kind: "toMinion", type: it.type, x: it.x, y: it.y, x0: it.x, y0: it.y,
+      tx: mn.x, ty: mn.y - (mn.h || 80) * 0.5, t: 0, dur: 0.4, mn: mn
+    });
+    floater(it.x, Math.max(it.y - 14, playTop() + 24), "-" + pts + " 被偷了！", "#FF8A8A", 24);
+    burst(it.x, it.y, "#FFCC00", 8, "star");
+    items.splice(idx, 1);
+    paintHud();
+    if (typeof noteSharkHelp === "function") noteSharkHelp();
+    if (guide && guide.on) guide.disrupt = 1;
+    if (audio.catch) audio.catch();
+    maybeShowStealHint();
+    mn.state = "chase";
+    mn.steal = null;
+    mn.t = 0.18;
+    mn._reachX = mn._reachY = null;
+  }
+  function cancelSteal(mn) {
+    if (!mn) return;
+    mn.state = "chase";
+    mn.steal = null;
+    mn._reachX = mn._reachY = null;
+    mn.t = 0.12;
+    if ((mn._stealCd || 0) < 0.45) mn._stealCd = 0.45;
+  }
+  function tickMinionReach(mn, dt, mul, floor) {
+    if (!mn || (mn.state !== "reach" && mn.state !== "steal")) return false;
+    var fr = mn.steal;
+    if (!fr || items.indexOf(fr) < 0 || !isStealableFruit(fr) || (typeof peanutAlreadyCatching === "function" && peanutAlreadyCatching(fr))) {
+      cancelSteal(mn);
+      mn.y = minionStandY(mn, floor);
+      if (typeof clampMinionBelowLane === "function") clampMinionBelowLane(mn);
+      return true;
+    }
+    mn.face = fr.x >= mn.x ? 1 : -1;
+    var spd = Math.max(220, cssW * 0.36, (mn.speed || 70) * Math.max(mul || 1, 0.7) * 2.1) * (1 + Math.min(5, mn.greed || 0) * 0.08);
+    var dx = fr.x - mn.x;
+    if (Math.abs(dx) > 2) mn.x += Math.sign(dx) * Math.min(Math.abs(dx), spd * dt);
+    mn.y = minionStandY(mn, floor);
+    if (typeof clampMinionBelowLane === "function") clampMinionBelowLane(mn);
+    /* Keep the visible tip legal: if the banana is in 花生's column, the
+       arm/tongue hooks beside her (never through her body) and yanks it out.
+       She still has priority once the banana is in her tight mouth or torso. */
+    var headY = player.y - spriteH();
+    var yankDir = (mn.x >= player.x) ? 1 : -1;
+    if (Math.abs(mn.x - player.x) < 10) yankDir = (player.x < cssW * 0.5) ? 1 : -1;
+    var safeX = clamp(player.x + yankDir * (peanutBodyR() + 20), 36, cssW - 36);
+    if (fruitInPeanutColumn(fr.x) && fr.y < headY - 2) {
+      fr.x += (safeX - fr.x) * Math.min(1, 8 * dt);
+      fr.vx = 0;
+    }
+    var cap = stealReadyY();
+    var mouthY = (typeof mouthPos === "function") ? mouthPos().y : (player.y - spriteH() * 0.55);
+    /* Easy: if 花生 is already under a mid/low banana and the minion is still far, she keeps it. */
+    if (difficulty === "easy" && Math.abs(fr.x - player.x) < 34 && Math.abs(mn.x - fr.x) > 80 && fr.y > mouthY - 150) {
+      cancelSteal(mn);
+      mn.y = minionStandY(mn, floor);
+      if (typeof clampMinionBelowLane === "function") clampMinionBelowLane(mn);
+      return true;
+    }
+    if (peanutAlreadyCatching(fr) || (fruitInPeanutColumn(fr.x) && fr.y >= headY - 2)) {
+      cancelSteal(mn);
+      maybeBeginSteal(mn);
+      mn.y = minionStandY(mn, floor);
+      if (typeof clampMinionBelowLane === "function") clampMinionBelowLane(mn);
+      return true;
+    }
+    var tipX = fruitInPeanutColumn(fr.x) ? safeX : fr.x;
+    mn._reachX = tipX;
+    mn._reachY = Math.max(fr.y, Math.min(cap, headY - 8));
+    mn._reachT = (mn._reachT || 0) + dt;
+    mn.t -= dt;
+    if (Math.abs(mn.x - fr.x) < 56 && fr.y >= cap - 8 && !peanutAlreadyCatching(fr)) {
+      /* Snap the banana to the legal tip so the fly-to-minion arc never crosses her body. */
+      if (fruitInPeanutColumn(fr.x)) { fr.x = tipX; }
+      commitSteal(mn, fr);
+    } else if (mn.t <= 0) {
+      cancelSteal(mn);
+    }
+    mn.y = minionStandY(mn, floor);
+    if (typeof clampMinionBelowLane === "function") clampMinionBelowLane(mn);
+    return true;
+  }
+  function maybeBeginSteal(mn) {
+    if (!mn || mn.state === "dead" || mn.state === "enter" || mn.state === "leave") return false;
+    if (mn.state === "telegraph" || mn.state === "toss" || mn.state === "dig") return false;
+    if (mn.state === "reach" || mn.state === "steal") return false;
+    if ((mn._stealCd || 0) > 0) return false;
+    if (guide && guide.on && guide.step < 2) return false;
+    var fr = pickStealTarget(mn);
+    if (!fr) return false;
+    mn.state = "reach";
+    mn.steal = fr;
+    var reachSpd = Math.max(220, cssW * 0.36, (mn.speed || 70) * 2.1);
+    mn.t = Math.min(2.8, Math.max(difficulty === "easy" ? 1.5 : 1.25, Math.abs(fr.x - mn.x) / reachSpd + 0.7));
+    mn._reachT = 0;
+    mn._reachX = fr.x;
+    mn._reachY = Math.max(fr.y, reachCapY(fr.x));
+    mn.face = fr.x >= mn.x ? 1 : -1;
+    return true;
+  }
+  function driveMinionStealWalk(mn, dt, mul) {
+    var fr = ((mn._stealCd || 0) <= 0) ? pickStealTarget(mn) : null;
+    if (fr) {
+      mn.face = fr.x >= mn.x ? 1 : -1;
+      mn.x += mn.face * mn.speed * mul * 1.12 * dt;
+    } else {
+      mn.face = player.x >= mn.x ? 1 : -1;
+      mn.x += mn.face * mn.speed * mul * dt;
+    }
+  }
+  function spawnRefundBananas(mn, n) {
+    n = Math.max(0, n | 0);
+    if (!n || !mn) return;
+    if (window.__simMode && window.__simMode.noFruit) return;
+    var i, x, y, type, it;
+    for (i = 0; i < n; i++) {
+      x = clamp(mn.x + (i - (n - 1) / 2) * 26 + (Math.random() - 0.5) * 8, 36, cssW - 36);
+      y = playTop() - 8 - i * 10;
+      type = (i === 0 && n >= 3) ? "golden" : "banana";
+      it = {
+        type: type, x: x, y: y, vy: 72 + i * 6, vx: (i - (n - 1) / 2) * 18,
+        rot: 0, rotv: (Math.random() - 0.5) * 1.4, phase: i, variant: 0, scale: 1,
+        sway: 0, homing: false, shower: 1, refund: 1, safeT: 1.15
+      };
+      items.push(it);
+      stealFX.push({
+        kind: "fromMinion", type: type,
+        x: mn.x, y: mn.y - (mn.h || 80) * 0.5,
+        tx: x, ty: Math.min(playerWalkY() - 40, y + 80),
+        t: 0, dur: 0.34
+      });
+    }
+    floater(mn.x, Math.min(mn.y - (mn.h || 80) - 20, playerWalkY() - 40), "搶回來了！×" + n, "#FFE36A", 22);
+    qaStealBack = (qaStealBack || 0) + n;
+    if (audio.bonus) audio.bonus();
+  }
+  function punchDropStolen(mn) {
+    if (!mn || (mn._stolen || 0) <= 0) return;
+    mn._stolen -= 1;
+    spawnRefundBananas(mn, 1);
+  }
+  function tickStealFX(dt) {
+    var i, fx, u, it;
+    if (items && items.length) {
+      for (i = 0; i < items.length; i++) {
+        it = items[i];
+        if (it && it.safeT > 0) it.safeT -= dt;
+      }
+    }
+    if (typeof stealHintT !== "undefined" && stealHintT > 0) stealHintT -= dt;
+    if (!stealFX || !stealFX.length) return;
+    for (i = stealFX.length - 1; i >= 0; i--) {
+      fx = stealFX[i];
+      fx.t += dt;
+      u = Math.min(1, fx.t / (fx.dur || 0.35));
+      u = 1 - (1 - u) * (1 - u);
+      if (fx.kind === "toMinion" && fx.mn && fx.mn.state !== "dead") {
+        fx.tx = fx.mn.x;
+        fx.ty = fx.mn.y - (fx.mn.h || 80) * 0.5;
+      }
+      fx.x = (fx.x0 != null ? fx.x0 : fx.x) * (1 - u) + fx.tx * u;
+      if (fx.x0 == null) fx.x0 = fx.x;
+      var y0 = fx.y0 != null ? fx.y0 : fx.y;
+      var arc = Math.sin(u * Math.PI) * (fx.kind === "fromMinion" ? -70 : 28);
+      fx.y = y0 * (1 - u) + fx.ty * u + arc;
+      if (fx.t >= (fx.dur || 0.35)) stealFX.splice(i, 1);
+    }
+  }
+  function drawBananaChip(x, y, scale) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(scale || 1, scale || 1);
+    ctx.fillStyle = "#FFE36A";
+    ctx.strokeStyle = "#C48A14";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 9, 5.5, -0.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  }
+  function drawStealFX() {
+    if (!stealFX || !stealFX.length) return;
+    var i, fx;
+    for (i = 0; i < stealFX.length; i++) {
+      fx = stealFX[i];
+      drawBananaChip(fx.x, fx.y, 1.15);
+    }
+  }
+  function drawStealHint() {
+    if (!(typeof stealHintT !== "undefined" && stealHintT > 0)) return;
+    var msg = "小怪會偷香蕉！打牠把香蕉搶回來！";
+    var a = stealHintT > 0.45 ? 1 : Math.max(0, stealHintT / 0.45);
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.font = "800 18px PingFang TC, Microsoft JhengHei, sans-serif";
+    var w = Math.min(cssW - 24, ctx.measureText(msg).width + 36);
+    var x = cssW * 0.5, y = Math.max(playTop() + 54, cssH * 0.16);
+    ctx.fillStyle = "rgba(40, 16, 8, 0.88)";
+    ctx.strokeStyle = "#FFE36A";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x - w / 2, y - 22, w, 40, 12);
+    else ctx.rect(x - w / 2, y - 22, w, 40);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#FFF4C8";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(msg, x, y - 1);
+    ctx.restore();
+  }
+  function drawMinionGreed(mn, h) {
+    if (!mn || mn.state === "dead") return;
+    var g = Math.min(5, mn.greed || 0);
+    if (g <= 0 && !(mn._stolen > 0)) return;
+    var x = mn.x + (h || 80) * 0.38, y = mn.y - (h || 80) - 28;
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    if (g > 0) {
+      ctx.font = (g >= 3 ? "26px" : "22px") + " sans-serif";
+      ctx.fillText(g >= 3 ? "💢" : "😠", x, y);
+    }
+    if (mn._stolen > 0) {
+      ctx.font = "800 13px PingFang TC, Microsoft JhengHei, sans-serif";
+      ctx.fillStyle = "rgba(40,16,8,0.86)";
+      var lab = "🍌×" + mn._stolen, tw = ctx.measureText(lab).width + 10;
+      ctx.beginPath();
+      if (ctx.roundRect) ctx.roundRect(mn.x - tw / 2, mn.y - 18, tw, 16, 6);
+      else ctx.rect(mn.x - tw / 2, mn.y - 18, tw, 16);
+      ctx.fill();
+      ctx.fillStyle = "#FFE36A";
+      ctx.fillText(lab, mn.x, mn.y - 10);
+    }
+    ctx.restore();
+  }
+  function drawMinionReach(mn, h) {
+    if (!mn || (mn.state !== "reach" && mn.state !== "steal")) return;
+    var x0 = mn.x, y0 = mn.y - (h || 80) * 0.72;
+    var x1 = mn._reachX, y1 = mn._reachY;
+    if (x1 == null || y1 == null) return;
+    var cap = reachCapY(x1);
+    if (y1 < cap) y1 = cap;
+    var kind = mn.kind || "monkey";
+    var midX = (x0 + x1) / 2 + (x1 >= x0 ? 18 : -18);
+    var midY = (y0 + y1) / 2;
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    if (kind === "snake") {
+      ctx.strokeStyle = "#E85A7A";
+      ctx.lineWidth = 7;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo(midX, midY, x1, y1);
+      ctx.stroke();
+      ctx.strokeStyle = "#FF8AA8";
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 - 7, y1 - 11);
+      ctx.moveTo(x1, y1);
+      ctx.lineTo(x1 + 7, y1 - 11);
+      ctx.stroke();
+    } else if (kind === "fruit_fly") {
+      ctx.strokeStyle = "#7A9A3A";
+      ctx.setLineDash([5, 4]);
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo(midX, y1 * 0.4 + y0 * 0.6, x1, y1);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = "rgba(160,200,70,0.55)";
+      ctx.beginPath();
+      ctx.arc(x1, y1, 10, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (kind === "leopard") {
+      ctx.strokeStyle = "#D4A034";
+      ctx.lineWidth = 10;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo(x1, y0 - 10, x1, y1);
+      ctx.stroke();
+      ctx.fillStyle = "#E8B84A";
+      ctx.beginPath();
+      ctx.ellipse(x1, y1, 12, 9, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else if (kind === "crocodile") {
+      ctx.strokeStyle = "#3F7A3A";
+      ctx.lineWidth = 11;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.lineTo(x1, y1);
+      ctx.stroke();
+      ctx.fillStyle = "#5A9A48";
+      ctx.beginPath();
+      ctx.moveTo(x1 - 11, y1 + 4);
+      ctx.lineTo(x1 + 11, y1 + 4);
+      ctx.lineTo(x1, y1 - 10);
+      ctx.closePath();
+      ctx.fill();
+    } else if (kind === "honey_badger") {
+      ctx.strokeStyle = "#5A4A3A";
+      ctx.lineWidth = 4.5;
+      var k;
+      for (k = -1; k <= 1; k++) {
+        ctx.beginPath();
+        ctx.moveTo(x0, y0);
+        ctx.quadraticCurveTo(midX + k * 8, midY, x1 + k * 6, y1);
+        ctx.stroke();
+      }
+    } else {
+      ctx.strokeStyle = "#8B5A2B";
+      ctx.lineWidth = 11;
+      ctx.beginPath();
+      ctx.moveTo(x0, y0);
+      ctx.quadraticCurveTo(midX, (y0 + y1) * 0.5 + 8, x1, y1);
+      ctx.stroke();
+      ctx.fillStyle = "#C48A4A";
+      ctx.beginPath();
+      ctx.arc(x1, y1, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#6A3E18";
+      ctx.lineWidth = 1.6;
+      ctx.stroke();
+    }
+    if (mn.steal) drawBananaChip(x1, y1 - 8, 0.95);
+    ctx.restore();
   }
   function clampMinionBelowLane(mn) {
     if (!mn || mn.state === "dead") return;
@@ -4839,67 +5315,33 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
   function beginEnter(mn, dt, mul, floor, hover) {
     var tx = mn.face > 0 ? cssW * 0.22 : cssW * 0.78;
-    mn.x += (tx > mn.x ? 1 : -1) * mn.speed * mul * 1.15 * dt;
+    mn.x += (tx > mn.x ? 1 : -1) * Math.max(150, mn.speed * mul * 1.15) * dt;
     var ty = hover != null ? floor - hover : floor;
     mn.y = lerp(mn.y || floor, ty, clamp(6 * dt, 0, 1));
     if (Math.abs(mn.x - tx) < 14) { mn.state = "chase"; mn.t = firstAttackDelay(); }
   }
   function stepMonkey(mn, dt, mul, wind0, freq, floor) {
-    /* Mild steal only: leap at a missed banana below the lane, then drop back. Never lunges at 花生. */
+    /* Reach up from the floor to snatch falling bananas. Body never enters 花生's lane. */
     if (mn.state === "enter") { beginEnter(mn, dt, mul, floor); return; }
-    if (mn.state === "steal") {
-      mn.t -= dt;
-      var frs = mn.steal;
-      if (!frs || items.indexOf(frs) < 0 || !fruitBelowLane(frs)) {
-        mn.state = "chase"; mn.t = 0.35; mn.steal = null; mn.y = floor; return;
-      }
-      mn.face = frs.x >= mn.x ? 1 : -1;
-      mn.x += mn.face * mn.speed * mul * 1.7 * dt;
-      var leapY = Math.min(floor, Math.max(laneClearY() + (mn.h || 80), frs.y + (mn.h || 80) * 0.35));
-      mn.y += (leapY - mn.y) * 9 * dt;
-      clampMinionBelowLane(mn);
-      if (Math.abs(mn.x - frs.x) < 36 && frs.y <= mn.y) {
-        items.splice(items.indexOf(frs), 1);
-        burst(mn.x, mn.y - mn.h * 0.5, "#FFCC00", 10, "star");
-        floater(mn.x, mn.y - mn.h * 0.7, "香蕉被搶走了！", "#FFB0A0", 20);
-        if (typeof noteSharkHelp === "function") noteSharkHelp();
-        if (guide && guide.on) guide.disrupt = 1;
-        if (audio.catch) audio.catch();
-        mn.steal = null;
-        startCalmWindow();
-        mn.state = "chase";
-        mn.t = nextAttackWait();
-        mn.y = floor;
-      } else if (mn.t <= 0) {
-        mn.state = "chase"; mn.t = 0.3; mn.steal = null; mn.y = floor;
-      }
-      return;
-    }
+    if (tickMinionReach(mn, dt, mul, floor)) return;
     mn.state = "chase";
     mn.t -= dt;
-    mn.y = floor;
-    mn.x += mn.face * mn.speed * mul * dt;
-    var fr = nearestFruitBelowLane();
-    var stealRate = difficulty === "easy" ? 0.10 : difficulty === "medium" ? 0.32 : 0.5;
-    if (fr && canStartMinionThreat() && (mn.t <= 0 || Math.random() < stealRate * freq * dt * 6)) {
-      mn.state = "steal"; mn.steal = fr; mn.t = 1.05;
-      lastTelegraphAt = timeAlive; lastAttackGap = attackGap();
-      if (audio.minionWarn) audio.minionWarn("monkey");
-      floater(mn.x, mn.y - mn.h * 0.85, "搶香蕉！", "#FFE36A", 16);
-    }
+    mn.y = minionStandY(mn, floor);
+    driveMinionStealWalk(mn, dt, mul);
+    maybeBeginSteal(mn);
   }
   function stepFruitFly(mn, dt, mul, wind0, freq, floor) {
-    /* Mold from below — the fly never enters 花生's lane, never swoops at her. */
-    var hover = 108 + 18 * Math.sin(decorT * 3.4 + (mn._ph || 0));
-    if (mn.state === "enter") { beginEnter(mn, dt, mul, floor, hover); clampMinionBelowLane(mn); return; }
+    /* Hover below the lane. Reach-steal, or occasionally mold a banana from below. */
+    if (mn.state === "enter") { beginEnter(mn, dt, mul, floor, 108); clampMinionBelowLane(mn); return; }
     if (mn.state === "infest") {
       var fr = mn.steal;
       if (!fr || items.indexOf(fr) < 0 || fr.mold) {
-        mn.steal = null; startCalmWindow(); mn.state = "chase"; mn.t = nextAttackWait(); return;
+        mn.steal = null; mn.state = "chase"; mn.t = 0.3; mn._stealCd = stealCooldown(mn);
+        mn.y = minionStandY(mn, floor); clampMinionBelowLane(mn); return;
       }
       mn.t -= dt;
       mn.x += (fr.x - mn.x) * 4 * dt;
-      mn.y += ((floor - hover) - mn.y) * 3.2 * dt;
+      mn.y += (minionStandY(mn, floor) - mn.y) * 3.2 * dt;
       clampMinionBelowLane(mn);
       if (mn.t <= 0 || Math.abs(mn.x - fr.x) < 26) {
         if (!fr.mold && typeof moldifyFruit === "function") {
@@ -4909,73 +5351,40 @@ function drawFig(c, x, y, rot, scale, cut) {
           if (typeof noteSharkHelp === "function") noteSharkHelp();
           if (guide && guide.on) guide.disrupt = 1;
         }
-        mn.steal = null; startCalmWindow(); mn.state = "chase"; mn.t = nextAttackWait();
+        mn.steal = null; mn.state = "chase"; mn.t = 0.3; mn._stealCd = stealCooldown(mn);
       }
       return;
     }
+    if (tickMinionReach(mn, dt, mul, floor)) return;
     mn.state = "chase";
     mn.t -= dt;
-    var orbit = Math.sin(decorT * 2.6 + (mn._ph || 0)) * 40;
+    var orbit = Math.sin((typeof decorT !== "undefined" ? decorT : 0) * 2.6 + (mn._ph || 0)) * 40;
     mn.x += ((player.x + orbit) - mn.x) * 0.85 * dt * mul;
-    mn.y += ((floor - hover) - mn.y) * 3.2 * dt;
+    mn.y += (minionStandY(mn, floor) - mn.y) * 3.2 * dt;
     clampMinionBelowLane(mn);
-    if (mn.t <= 0) {
-      if (!canStartMinionThreat()) { mn.t = 0.25; return; }
+    if ((mn._stealCd || 0) <= 0) {
+      var moldChance = difficulty === "easy" ? 0.12 : difficulty === "medium" ? 0.2 : 0.28;
       var moldFr = (typeof pickMoldFruit === "function") ? pickMoldFruit() : null;
-      var moldChance = difficulty === "easy" ? 0.22 : difficulty === "hell" ? 0.7 : (difficulty === "hard" ? 0.58 : 0.42);
-      if (moldFr && Math.random() < moldChance) {
+      if (moldFr && isStealableFruit(moldFr) && !(typeof itemHitsPlayer === "function" && itemHitsPlayer(moldFr)) && Math.random() < moldChance) {
         mn.state = "infest"; mn.steal = moldFr; mn.t = 0.65;
-        lastTelegraphAt = timeAlive; lastAttackGap = attackGap();
-        floater(mn.x, mn.y - 18, "去發霉！", "#C8E06A", 16);
-      } else {
-        mn.t = nextAttackWait();
+        if (audio.minionWarn) audio.minionWarn("fruit_fly");
+        return;
       }
+      maybeBeginSteal(mn);
     }
   }
   function stepSnake(mn, dt, mul, wind0, freq, floor) {
-    /* Spit at fruit from the floor. Never coils onto the lane. */
+    /* Tongue-reach from the floor. Never coils onto the lane. */
     if (mn.state === "enter") { beginEnter(mn, dt, mul, floor); return; }
-    if (mn.state === "spit") {
-      mn.t -= dt;
-      mn.y = floor;
-      var fr = mn.steal;
-      if (fr && items.indexOf(fr) >= 0 && mn.t <= 0.18 && !mn._didSpit) {
-        mn._didSpit = 1;
-        fr.vx = (mn.face || 1) * (difficulty === "hell" ? 200 : 140);
-        if (difficulty !== "easy" && Math.random() < 0.35 && typeof moldifyFruit === "function" && !fr.mold) {
-          moldifyFruit(fr);
-          floater(fr.x, fr.y - 14, "被噴到了！", "#C8E06A", 18);
-        } else {
-          floater(fr.x, fr.y - 14, "香蕉被噴走了！", "#FFD0A0", 18);
-        }
-        if (guide && guide.on) guide.disrupt = 1;
-        if (audio.whoosh) audio.whoosh("punch");
-      }
-      if (mn.t <= 0) {
-        mn.steal = null; mn._didSpit = 0;
-        startCalmWindow(); mn.state = "chase"; mn.t = nextAttackWait();
-      }
-      return;
-    }
+    if (tickMinionReach(mn, dt, mul, floor)) return;
     mn.state = "chase";
     mn.t -= dt;
-    mn.y = floor;
-    mn.x += mn.face * mn.speed * mul * dt;
-    if (mn.t <= 0) {
-      if (!canStartMinionThreat()) { mn.t = 0.25; return; }
-      var frs = nearestFruitBelowLane() || ((typeof nearestFruit === "function") ? nearestFruit() : null);
-      if (frs && (frs.type === "banana" || frs.type === "golden" || frs.type === "fig")) {
-        mn.state = "spit"; mn.steal = frs; mn.t = 0.5; mn._didSpit = 0;
-        mn.face = frs.x >= mn.x ? 1 : -1;
-        lastTelegraphAt = timeAlive; lastAttackGap = attackGap();
-        floater(mn.x, mn.y - mn.h * 0.8, "噴！", "#C8E06A", 16);
-      } else {
-        mn.t = nextAttackWait();
-      }
-    }
+    mn.y = minionStandY(mn, floor);
+    driveMinionStealWalk(mn, dt, mul);
+    maybeBeginSteal(mn);
   }
   function stepBadger(mn, dt, mul, wind0, freq, floor) {
-    /* Hard/hell only: a rare falling rock that vanishes on arrival. Never rushes or leaves a rock on the lane. */
+    /* Floor claw-steals. Hard/hell only: a rare falling rock that vanishes on arrival. */
     if (mn.state === "enter") { beginEnter(mn, dt, mul, floor); return; }
     if (mn.state === "telegraph") {
       mn.t -= dt;
@@ -4998,11 +5407,13 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (mn.t <= 0 || !flying) endMinionAttack(mn, 0.8);
       return;
     }
+    if (tickMinionReach(mn, dt, mul, floor)) return;
     mn.state = "chase";
     mn.t -= dt;
     mn.y = floor;
-    mn.x += mn.face * mn.speed * mul * dt;
-    if (mn.t <= 0) {
+    driveMinionStealWalk(mn, dt, mul);
+    maybeBeginSteal(mn);
+    if (mn.t <= 0 && mn.state === "chase") {
       if (!canStartMinionThreat()) { mn.t = 0.25; return; }
       if (allowMinionProjectiles() && Math.random() < 0.4) {
         startMinionFallStrike(mn, "丟石頭！");
@@ -5012,17 +5423,17 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
   }
   function stepLeopard(mn, dt, mul, wind0, freq, floor) {
-    /* Swat missed fruit from the floor. Never pounces onto the lane. */
+    /* Paw-swat reach from the floor. Never pounces onto the lane. */
     if (mn.state === "enter") { beginEnter(mn, dt, mul, floor); return; }
+    if (tickMinionReach(mn, dt, mul, floor)) return;
     mn.state = "chase";
     mn.t -= dt;
-    mn.y = floor;
-    mn.x += mn.face * mn.speed * mul * dt;
-    if (canStartMinionThreat() && Math.random() < 0.7 * dt * freq) leopardSwatFruit(mn);
-    if (mn.t <= 0) mn.t = nextAttackWait();
+    mn.y = minionStandY(mn, floor);
+    driveMinionStealWalk(mn, dt, mul);
+    maybeBeginSteal(mn);
   }
   function stepCroc(mn, dt, mul, wind0, freq, floor) {
-    /* Floor-only. Rare water blob on hard/hell. Never charges or leaves a puddle. */
+    /* Floor knock-steals. Rare water blob on hard/hell. Never charges or leaves a puddle. */
     if (mn.state === "enter") { beginEnter(mn, dt, mul, floor); return; }
     if (mn.state === "telegraph") {
       mn.t -= dt;
@@ -5039,22 +5450,18 @@ function drawFig(c, x, y, rot, scale, cut) {
       mn.t -= dt;
       mn.y = floor;
       mn.warnX = lockedStrikeX(mn);
-      var flying = 0, hi;
-      for (hi = 0; hi < hazards.length; hi++) if (hazards[hi] && hazards[hi].type === "fallStrike") flying = 1;
-      if (mn.t <= 0 || !flying) endMinionAttack(mn, 0.8);
+      var flyingC = 0, hj;
+      for (hj = 0; hj < hazards.length; hj++) if (hazards[hj] && hazards[hj].type === "fallStrike") flyingC = 1;
+      if (mn.t <= 0 || !flyingC) endMinionAttack(mn, 0.8);
       return;
     }
+    if (tickMinionReach(mn, dt, mul, floor)) return;
     mn.state = "chase";
     mn.t -= dt;
     mn.y = floor;
-    mn.x += mn.face * mn.speed * mul * dt;
-    var fr = nearestFruitBelowLane();
-    if (fr && canStartMinionThreat() && Math.random() < 0.45 * dt * freq) {
-      fr.vx = (mn.face || 1) * 150;
-      floater(fr.x, fr.y - 12, "香蕉被拍走了！", "#FFD0A0", 18);
-      if (guide && guide.on) guide.disrupt = 1;
-    }
-    if (mn.t <= 0) {
+    driveMinionStealWalk(mn, dt, mul);
+    maybeBeginSteal(mn);
+    if (mn.t <= 0 && mn.state === "chase") {
       if (!canStartMinionThreat()) { mn.t = 0.25; return; }
       if (allowMinionProjectiles() && Math.random() < 0.22) {
         startMinionFallStrike(mn, "水彈！");
@@ -5327,6 +5734,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (guide && guide.on && guide.step === 2) guide.hit = 1;
     triggerHitFeel(sh.x || mn.x, sh.y || (mn.y - mn.h * 0.5), sh.style, "-" + dmg);
     if (mn.hp <= 0) defeatMinion(mn);
+    else if (typeof punchDropStolen === "function") punchDropStolen(mn);
     return !sh.boomerang;
   }
   function defeatMinion(mn) {
@@ -5334,10 +5742,13 @@ function drawFig(c, x, y, rot, scale, cut) {
     mn.t = 0.85;
     mn.hp = 0;
     var pts = mn.tier === "B" ? 80 : 50;
+    var stolen = mn._stolen || 0;
+    mn._stolen = 0;
     burst(mn.x, mn.y - mn.h * 0.5, "#FFCC00", 22, "star");
     floater(mn.x, mn.y - mn.h * 0.8, mn.name + "倒下了！+" + pts, "#FFE36A", 22);
     score += pts;
     paintHud();
+    if (stolen > 0 && typeof spawnRefundBananas === "function") spawnRefundBananas(mn, stolen);
     spawnMinionWepDrop(mn);
     spawnBananaShower(mn.x);
     if (audio.bonus) audio.bonus();
@@ -5394,6 +5805,10 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (kid === "fruit_fly") h *= 0.72;
       var w = h;
       if (spr && spr.naturalWidth) w = h * (spr.naturalWidth / spr.naturalHeight);
+      var greedN = Math.min(5, mn.greed || 0);
+      if (greedN > 0) w *= 1 + greedN * 0.07;
+      var hop = 0;
+      if (mn.state === "reach" || mn.state === "steal") hop = Math.abs(Math.sin((mn._reachT || 0) * 9)) * 10;
       if (typeof drawGroundShadow === "function") drawGroundShadow(mn.x, mn.y - 2, Math.max(24, w * 0.42), Math.max(8, w * 0.14), 0.34);
       ctx.save();
       if (mn.state === "dead") ctx.globalAlpha = Math.max(0, mn.t / 0.85);
@@ -5414,7 +5829,7 @@ function drawFig(c, x, y, rot, scale, cut) {
         }
       } else {
         ctx.save();
-        ctx.translate(mn.x, mn.y);
+        ctx.translate(mn.x, mn.y - hop);
         if (mn.face < 0) ctx.scale(-1, 1);
         if (spr && spr.naturalWidth) ctx.drawImage(spr, -w / 2, -h, w, h);
         else {
@@ -5428,7 +5843,12 @@ function drawFig(c, x, y, rot, scale, cut) {
         drawMinionBadge(mn, h);
         if (typeof drawMinionHpBar === "function") drawMinionHpBar(mn, h);
       }
+      if (mn.state !== "dead") {
+        if (typeof drawMinionGreed === "function") drawMinionGreed(mn, h);
+        if (typeof drawMinionReach === "function") drawMinionReach(mn, h);
+      }
     }
+    if (typeof drawStealFX === "function") drawStealFX();
   }
   function drawMinionWepItem(it, t) {
     var icon = (it.wep === "coco") ? "coco" : "sling";
@@ -6781,6 +7201,7 @@ function drawFig(c, x, y, rot, scale, cut) {
             mn.hitLock = 0.85;
             floater(mn.x, mn.y - (mn.h || 80) * 0.7, "-" + dmgM, "#7EC8FF", 22);
             if (mn.hp <= 0 && typeof defeatMinion === "function") defeatMinion(mn);
+            else if (typeof punchDropStolen === "function") punchDropStolen(mn);
           }
         } else if (state === "boss") {
           var dmg = Math.max(18, Math.round(bossMax * 0.34));
@@ -6964,6 +7385,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     shark.active = false; shark.uses = 0; shark.cool = 2; shark._bossT = 0; shark._hits = 0; shark._scoreStreak = 0; sasaHintT = 0;
     warnFlashT = 0; seenDodgeHint = {}; dodgeContactT = 0;
     bananasEaten = 0; telegraphsStarted = 0; paceCalmT = 0; lastTelegraphAt = -99;
+    stealFX = []; stealHintT = 0; qaSteals = 0; qaStealBack = 0;
     items = []; particles = []; floaters = []; puffs = []; shots = []; starsFx = [];
     isNewBest = false;
     keyVel = 0;
@@ -7332,6 +7754,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       }
       if (!(guide && guide.on)) tickCostumeScheduler(dt);
       tickMinions(dt);
+      if (typeof tickStealFX === "function") tickStealFX(dt);
       if (typeof tickEnemySequence === "function") tickEnemySequence(dt);
       if (typeof tickHazards === "function") tickHazards(dt);
       if (typeof tickGuide === "function") tickGuide(dt);
@@ -7529,6 +7952,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       drawFern(ctx, cssW - 8, cssH - 2, 1.05, 1);
     }
     drawParticles(dt);
+    if (typeof drawStealHint === "function") drawStealHint();
     ctx.restore();
   }
 
@@ -8621,6 +9045,48 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (typeof renderWithDt === "function") renderWithDt(0);
       return window.__gameSnap();
     }
+    if (kind === "steal" || kind === "steal-back" || kind === "steal-hint") {
+      prepPreview();
+      difficulty = "medium";
+      startGame();
+      if (guide) { guide.on = 0; guide.step = 0; }
+      if (typeof hideGuideCard === "function") hideGuideCard();
+      growth = 70;
+      currentCostume = "cinderella"; collected.cinderella = 1;
+      if (typeof snapBackground === "function") snapBackground();
+      items = []; minions = []; hazards = []; shots = []; floaters = []; stealFX = [];
+      enemyQueue = []; nextEnemyT = 99;
+      player.x = cssW * 0.40; placePlayer();
+      spawnMinion("A", "monkey");
+      var mnS = minions[0];
+      mnS.state = "reach"; mnS.x = cssW * 0.62; mnS.y = floorY(); mnS.face = -1;
+      mnS.greed = 2; mnS._stolen = 3; mnS.liveT = 2; mnS._stealCd = 2;
+      var banX = cssW * 0.58, banY = playerWalkY() - 88;
+      items.push({ type: "banana", x: banX, y: banY, vy: 0, vx: 0, rot: -0.2, rotv: 0, phase: 0, variant: 0, scale: 1.1, sway: 0, homing: false, safeT: 9 });
+      mnS.steal = items[0];
+      mnS._reachX = banX; mnS._reachY = banY; mnS._reachT = 0.4;
+      if (kind === "steal") {
+        floaters.push({ x: banX, y: banY - 22, text: "-5 被偷了！", color: "#FF8A8A", life: 8, size: 26 });
+        stealFX.push({ kind: "toMinion", type: "banana", x: banX, y: banY, x0: banX, y0: banY, tx: mnS.x, ty: mnS.y - mnS.h * 0.5, t: 0.18, dur: 0.4, mn: mnS });
+      }
+      if (kind === "steal-back") {
+        mnS.state = "dead"; mnS.t = 0.8; mnS.hp = 0;
+        items = []; stealFX = [];
+        if (typeof spawnRefundBananas === "function") spawnRefundBananas(mnS, 3);
+        if (typeof spawnBananaShower === "function") spawnBananaShower(mnS.x);
+        if (typeof spawnMinionWepDrop === "function") spawnMinionWepDrop(mnS);
+        floaters.push({ x: mnS.x, y: playerWalkY() - 50, text: "搶回來了！×3", color: "#FFE36A", life: 8, size: 24 });
+      }
+      if (kind === "steal-hint") {
+        seenStealHint = 1;
+        stealHintT = 8;
+      }
+      paintHud(); paintUltHud(); paintWeaponHud(); paintAtkBtn();
+      if (atkCallout) atkCallout.classList.remove("show");
+      previewFreeze = 1;
+      if (typeof renderWithDt === "function") renderWithDt(0);
+      return window.__gameSnap();
+    }
     return window.__gameSnap();
   };
   window.__runBossFight = function (diff, seconds, opts) {
@@ -9615,6 +10081,202 @@ function drawFig(c, x, y, rot, scale, cut) {
       }
     }
     return { rec: rec, issues: issues, pass: issues.length === 0 };
+  };
+
+  
+  window.__diagSteal = function (seconds) {
+    seconds = seconds || 30;
+    window.__skipTutorial = true;
+    difficulty = "easy";
+    startGame();
+    if (guide) guide.on = 0;
+    if (typeof hideGuideCard === "function") hideGuideCard();
+    pointerDown = false; fireHeld = 0; keys.left = keys.right = false;
+    player.x = cssW * 0.5; placePlayer();
+    var log = { pickOk: 0, pickNull: 0, catchSkip: 0, enterT: 0, commits: 0, fruitSum: 0, frames: 0, mnStates: {}, samples: [] };
+    var step = 1 / 30, t, i, it, nearest, bestY, mn, fruits, pick, skipC, stealable, before;
+    for (t = 0; t < seconds; t += step) {
+      nearest = null; bestY = -1;
+      for (i = 0; i < items.length; i++) {
+        it = items[i];
+        if (!it || (it.type !== "banana" && it.type !== "golden" && it.type !== "fig")) continue;
+        if (it.y > player.y - 8) continue;
+        if (it.y > bestY) { bestY = it.y; nearest = it; }
+      }
+      if (nearest) { targetX = nearest.x; pointerDown = true; } else { pointerDown = false; targetX = player.x; }
+      fireHeld = 0;
+      before = qaSteals || 0;
+      mn = minions[0];
+      fruits = [];
+      for (i = 0; i < items.length; i++) {
+        it = items[i];
+        if (it && (it.type === "banana" || it.type === "golden" || it.type === "fig")) fruits.push(it);
+      }
+      log.fruitSum += fruits.length; log.frames++;
+      if (mn && mn.state === "enter") log.enterT += step;
+      if (mn) log.mnStates[mn.state] = (log.mnStates[mn.state] || 0) + 1;
+      skipC = 0; stealable = 0; pick = null;
+      if (mn && mn.state !== "dead" && mn.state !== "enter" && mn.state !== "leave") {
+        for (i = 0; i < fruits.length; i++) {
+          it = fruits[i];
+          if (isStealableFruit(it)) stealable++;
+          if (peanutAlreadyCatching(it)) skipC++;
+        }
+        pick = pickStealTarget(mn);
+        if (pick) log.pickOk++; else log.pickNull++;
+        log.catchSkip += skipC;
+      }
+      update(step);
+      if ((qaSteals || 0) > before) log.commits++;
+      if (log.samples.length < 10 && ((t * 30) | 0) % 45 === 0) {
+        log.samples.push({
+          t: +t.toFixed(2), fruits: fruits.length, stealable: stealable, skipC: skipC,
+          pick: pick ? { x: +pick.x.toFixed(1), y: +pick.y.toFixed(1), cap: +reachCapY(pick.x).toFixed(1) } : null,
+          mn: mn ? { kind: mn.kind, state: mn.state, x: +mn.x.toFixed(1), cd: +(mn._stealCd || 0).toFixed(2), live: +(mn.liveT || 0).toFixed(1) } : null,
+          nMinions: minions.length, px: +player.x.toFixed(1), bodyR: peanutBodyR(),
+          h: +spriteH().toFixed(1), mouthY: +mouthPos().y.toFixed(1), playTop: +playTop().toFixed(1),
+          cssW: cssW, qlen: enemyQueue.length, steals: qaSteals || 0
+        });
+      }
+    }
+    return {
+      steals: qaSteals || 0, growth: growth, score: score, states: log.mnStates,
+      pickOk: log.pickOk, pickNull: log.pickNull, catchSkip: log.catchSkip,
+      enterT: +log.enterT.toFixed(2), commits: log.commits,
+      fruitAvg: log.frames ? +(log.fruitSum / log.frames).toFixed(2) : 0,
+      samples: log.samples
+    };
+  };
+  window.__qaSteal = function (seconds, diff) {
+
+    seconds = seconds || 40;
+    diff = diff || "easy";
+    window.__skipTutorial = true;
+    previewFreeze = 0;
+    qaSteals = 0; qaStealBack = 0; qaLaneBreaches = 0; qaHitN = 0;
+    seenStealHint = 0; stealHintT = 0; stealFX = [];
+    difficulty = diff;
+    startGame();
+    if (guide) { guide.on = 0; guide.step = 0; }
+    if (typeof hideGuideCard === "function") hideGuideCard();
+    growth = 55;
+    currentCostume = "cinderella"; collected.cinderella = 1;
+    if (typeof snapBackground === "function") snapBackground();
+    pointerDown = false; keys.left = keys.right = false; keyVel = 0; fireHeld = 0;
+    player.x = cssW * 0.38; placePlayer();
+    items = []; minions = []; hazards = []; shots = []; enemyQueue = []; nextEnemyT = 99;
+    spawnMinion("A", "monkey");
+    var mn = minions[0];
+    mn.state = "chase"; mn.t = 0; mn._stealCd = 0.05; mn.x = cssW * 0.70; mn.y = floorY(); mn.liveT = 0;
+    var step = 1 / 30, t, i, it, sh, reached = 0, hintOn = 0, maxGreed = 0, reachFrames = 0, breaches0;
+    breaches0 = qaLaneBreaches || 0;
+    function spawnWave() {
+      var k, x, offs;
+      offs = [0.58, 0.70, 0.82];
+      for (k = 0; k < 3; k++) {
+        x = clamp(cssW * offs[k] + (Math.random() - 0.5) * 6, 40, cssW - 40);
+        items.push({ type: k === 1 ? "golden" : "banana", x: x, y: playTop() + 6 + k * 8, vy: 70 + k * 3, vx: 0, rot: 0, rotv: 0.2, phase: k, variant: 0, scale: 1, sway: 0, homing: false });
+      }
+    }
+    for (t = 0; t < seconds; t += step) {
+      if (items.filter(function (a) { return a.type === "banana" || a.type === "golden" || a.type === "fig"; }).length < 3) spawnWave();
+      /* Stay on the left so bananas on the right are contestable. Never fire. */
+      player.x = clamp(cssW * 0.38 + Math.sin(t * 0.5) * 16, 40, cssW - 40);
+      targetX = player.x;
+      pointerDown = false; fireHeld = 0;
+      if (minions[0]) minions[0].liveT = 0;
+      update(step);
+      if (typeof renderWithDt === "function" && (t * 30 | 0) % 6 === 0) renderWithDt(0);
+      if (minions[0] && (minions[0].state === "reach" || minions[0].state === "steal")) reachFrames++;
+      if (minions[0] && (minions[0].greed || 0) > maxGreed) maxGreed = minions[0].greed;
+      if (stealHintT > 0) hintOn = 1;
+      /* If the minion left, respawn so the rate sample stays meaningful. */
+      if (!minions.length) {
+        spawnMinion("A", "monkey");
+        minions[0].state = "chase"; minions[0]._stealCd = 0.1; minions[0].x = cssW * 0.7; minions[0].y = floorY(); minions[0].liveT = 0;
+      }
+    }
+    var steals = qaSteals || 0;
+    var laneB = (qaLaneBreaches || 0) - breaches0;
+    /* Steal-back trial: deterministic punch-drop + defeat shower (no race with updates). */
+    qaStealBack = 0;
+    if (!minions.length) { spawnMinion("A", "monkey"); }
+    mn = minions[0];
+    mn.state = "chase"; mn.hp = mn.maxHp || 30; mn._stolen = 4; mn.greed = 3;
+    mn.x = cssW * 0.6; mn.y = floorY(); mn.liveT = 0; mn._stealCd = 9;
+    growth = 88;
+    items = items.filter(function (a) { return a && a.type !== "minionWep" && !a.shower && !a.refund; });
+    if (typeof punchDropStolen === "function") punchDropStolen(mn);
+    var punchBack = qaStealBack || 0;
+    if (mn.state !== "dead") {
+      mn.hp = 0;
+      defeatMinion(mn);
+    }
+    var refunds = qaStealBack || 0;
+    var showerN = items.filter(function (a) { return a && (a.shower || a.refund); }).length;
+    var shotsFired = 0;
+    var issues = [];
+    if (steals < (diff === "easy" ? 3 : diff === "medium" ? 5 : 8)) issues.push("low-steal-rate:" + steals);
+    if (laneB > 0) issues.push("lane-breaches:" + laneB);
+    if (reachFrames < 8) issues.push("reach-not-visible:" + reachFrames);
+    if (refunds < 1 && showerN < 3) issues.push("no-steal-back");
+    if (maxGreed < 1) issues.push("greed-never-grew");
+    return {
+      diff: diff, seconds: seconds, steals: steals, stealBack: refunds, showerN: showerN,
+      reachFrames: reachFrames, maxGreed: maxGreed, hintOn: hintOn, laneBreaches: laneB,
+      shotsFired: shotsFired, score: score, growth: growth, issues: issues,
+      pass: issues.length === 0,
+      marker: "GUIDE_V3_STEAL",
+      feet: player.y, walkY: playerWalkY(), floor: floorY()
+    };
+  };
+  window.__qaEasyNoAttack = function (seconds) {
+    seconds = seconds || 150;
+    window.__skipTutorial = true;
+    previewFreeze = 0;
+    qaSteals = 0; qaLaneBreaches = 0; seenStealHint = 0;
+    difficulty = "easy";
+    startGame();
+    if (guide) { guide.on = 0; }
+    if (typeof hideGuideCard === "function") hideGuideCard();
+    growth = 0; score = 0;
+    pointerDown = false; keys.left = keys.right = false; fireHeld = 0;
+    player.x = cssW * 0.5; placePlayer();
+    var step = 1 / 30, t, nearest, sawLeave = 0, reachedBoss = 0, maxGrowth = 0;
+    for (t = 0; t < seconds; t += step) {
+      /* Eat only: walk under the nearest falling good fruit. Never fire. */
+      nearest = null;
+      var bestY = -1, i, it;
+      for (i = 0; i < items.length; i++) {
+        it = items[i];
+        if (!it || (it.type !== "banana" && it.type !== "golden" && it.type !== "fig")) continue;
+        if (it.y > player.y - 8) continue;
+        if (it.y > bestY) { bestY = it.y; nearest = it; }
+      }
+      if (nearest) {
+        targetX = nearest.x;
+        pointerDown = true;
+      } else {
+        pointerDown = false;
+        targetX = player.x;
+      }
+      fireHeld = 0;
+      update(step);
+      if (growth > maxGrowth) maxGrowth = growth;
+      if (minions.some(function (m) { return m.state === "leave"; })) sawLeave = 1;
+      if (state === "boss" || state === "win") { reachedBoss = 1; break; }
+    }
+    var issues = [];
+    if (maxGrowth < 50 && !reachedBoss) issues.push("low-growth:" + maxGrowth);
+    if (!reachedBoss && maxGrowth < 58 && t >= seconds - 0.05) issues.push("did-not-finish:" + maxGrowth);
+    if (qaLaneBreaches > 0) issues.push("lane-breaches:" + qaLaneBreaches);
+    if ((qaSteals || 0) < 3) issues.push("no-visible-steals:" + (qaSteals || 0));
+    return {
+      seconds: +t.toFixed(2), growth: growth, maxGrowth: maxGrowth, score: score,
+      steals: qaSteals || 0, reachedBoss: reachedBoss, state: state, sawLeave: sawLeave,
+      stage: (typeof stageIdx === "function") ? stageIdx() : null,
+      laneBreaches: qaLaneBreaches || 0, issues: issues, pass: issues.length === 0
+    };
   };
 
   window.__qaBossBuffs = function () {
