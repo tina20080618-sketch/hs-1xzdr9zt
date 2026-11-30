@@ -109,6 +109,65 @@
     }
     #guideIcon { font-size: 42px; line-height: 1.1; margin: 2px 0 4px; }
     #guideLine { font-size: 22px; font-weight: 900; line-height: 1.35; color: #fff; text-shadow: 0 2px 0 rgba(0,0,0,0.35); }
+    #guideNext, .gc-next {
+      margin-top: 10px; font-size: 18px; font-weight: 900; color: var(--ikea-yellow);
+      letter-spacing: 0.02em; animation: guideNextPulse 1.05s ease-in-out infinite;
+    }
+    @keyframes guideNextPulse {
+      0%, 100% { opacity: 1; transform: translateY(0); }
+      50% { opacity: 0.55; transform: translateY(2px); }
+    }
+    #atkUnlockCard {
+      position: absolute; inset: 0; z-index: 16; display: none; pointer-events: auto;
+      background: rgba(0, 16, 36, 0.46);
+    }
+    #atkUnlockCard.show { display: block; }
+    #atkUnlockCard .auc-box {
+      position: absolute; left: 50%; top: 28%; transform: translate(-50%, -50%);
+      width: min(92vw, 440px); background: rgba(0, 28, 52, 0.96);
+      border: 3px solid var(--ikea-yellow); border-radius: 18px;
+      padding: 16px 16px 14px; color: #fff; text-align: center;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.45);
+    }
+    #atkUnlockCard .auc-icon { font-size: 42px; line-height: 1; margin-bottom: 6px; }
+    #atkUnlockCard .auc-line { font-size: 22px; font-weight: 900; line-height: 1.35; text-shadow: 0 2px 0 rgba(0,0,0,0.35); }
+    #atkUnlockCard .auc-next {
+      margin-top: 10px; font-size: 18px; font-weight: 900; color: var(--ikea-yellow);
+      animation: guideNextPulse 1.05s ease-in-out infinite;
+    }
+    #atkUnlockCard .auc-arrow-btn {
+      position: absolute; width: 0; height: 0; pointer-events: none;
+      right: calc(10px + var(--safe-r) + 36px);
+      bottom: calc(var(--pad-h) + var(--safe-b) + 118px);
+      border-left: 16px solid transparent; border-right: 16px solid transparent;
+      border-top: 28px solid var(--ikea-yellow);
+      filter: drop-shadow(0 3px 0 rgba(0,0,0,0.35));
+      animation: aucArrowBob 0.7s ease-in-out infinite;
+    }
+    #atkUnlockCard .auc-arrow-lab {
+      position: absolute; pointer-events: none;
+      right: calc(10px + var(--safe-r) + 8px);
+      bottom: calc(var(--pad-h) + var(--safe-b) + 150px);
+      background: var(--ikea-yellow); color: var(--ikea-blue-dark);
+      font-weight: 900; font-size: 15px; padding: 4px 10px; border-radius: 999px;
+      box-shadow: 0 3px 0 rgba(0,0,0,0.25);
+    }
+    body.desk-atk #atkUnlockCard .auc-arrow-btn {
+      right: calc(12px + var(--safe-r) + 8px);
+      bottom: calc(var(--pad-h) + var(--safe-b) + 160px);
+    }
+    body.desk-atk #atkUnlockCard .auc-arrow-lab {
+      right: calc(12px + var(--safe-r) - 6px);
+      bottom: calc(var(--pad-h) + var(--safe-b) + 192px);
+    }
+    @keyframes aucArrowBob {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(8px); }
+    }
+    @media (max-width: 420px) {
+      #guideNext, .gc-next, #atkUnlockCard .auc-next { font-size: 16px; }
+      #atkUnlockCard .auc-line { font-size: 20px; }
+    }
     #enemyIntro {
       position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) scale(0.96);
       z-index: 11; pointer-events: none; display: none;
@@ -327,7 +386,9 @@
       0%, 100% { transform: scale(1); box-shadow: 0 4px 0 var(--ikea-blue-dark), 0 0 0 0 rgba(255, 204, 0, 0.7); }
       50% { transform: scale(1.08); box-shadow: 0 4px 0 var(--ikea-blue-dark), 0 0 0 18px rgba(255, 204, 0, 0); }
     }
-    #atkBtn.pulse { animation: atkPulse 0.55s ease-out 3; }
+    #atkBtn.pulse, #deskAtk.pulse { animation: atkPulse 0.7s ease-out infinite; }
+    #atkBtn.locked { filter: grayscale(0.55) saturate(0.7); }
+    #atkBtn.locked .atk-lab { font-size: 15px; }
     @keyframes atkReady {
       0% { box-shadow: 0 4px 0 var(--ikea-blue-dark), 0 0 0 0 rgba(255, 204, 0, 0.85); }
       70% { box-shadow: 0 4px 0 var(--ikea-blue-dark), 0 0 0 14px rgba(255, 204, 0, 0); }
@@ -477,6 +538,16 @@
       <div class="gc-top"><span id="guideStep">1 / 6</span><button type="button" id="guideSkip">跳過教學</button></div>
       <div class="gc-icon" id="guideIcon">🍌</div>
       <div class="gc-line" id="guideLine">左右移動，接住香蕉長大！</div>
+      <div class="gc-next" id="guideNext">點一下繼續 ▶</div>
+    </div>
+    <div id="atkUnlockCard" aria-hidden="true">
+      <div class="auc-box">
+        <div class="auc-icon">👊</div>
+        <div class="auc-line">可以攻擊了！按攻擊鍵打小怪，把香蕉搶回來</div>
+        <div class="auc-next">點一下繼續 ▶</div>
+      </div>
+      <div class="auc-arrow-lab">攻擊鍵</div>
+      <div class="auc-arrow-btn" aria-hidden="true"></div>
     </div>
     <div id="enemyIntro" aria-hidden="true"><div id="eiName"></div><div id="eiLine"></div></div>
     <button id="ultBtn" type="button" aria-label="大招"><span class="ult-ico">💥</span><span class="ult-lab">大招</span></button>
@@ -2621,20 +2692,23 @@ function drawFig(c, x, y, rot, scale, cut) {
   function shouldShowAtkBtn() {
     if (!isTouchUi()) return false;
     if (state !== "play" && state !== "boss") return false;
-    if (guide && guide.on && guide.step < 2) return false;
-    if (state === "boss") return true;
-    if (guide && guide.on && guide.step >= 2) return true;
-    if (state === "play" && stageIdx() >= 1) return true;
-    return false;
+    if (guide && guide.on) return guide.step >= 2;
+    return true;
   }
   function paintAtkBtn() {
     if (!atkBtn) return;
+    var locked = state === "play" && typeof stageIdx === "function" && stageIdx() < 1 && !(guide && guide.on && guide.step >= 2);
     if (shouldShowAtkBtn()) atkBtn.classList.add("show");
     else {
       atkBtn.classList.remove("show");
       atkBtn.classList.remove("pulse");
       if (atkCallout) atkCallout.classList.remove("show");
     }
+    atkBtn.classList.toggle("locked", !!(shouldShowAtkBtn() && locked));
+    var lab = atkBtn.querySelector(".atk-lab");
+    if (lab) lab.textContent = locked && shouldShowAtkBtn() ? "還沒開" : "攻擊";
+    var desk = document.getElementById("deskAtk");
+    if (desk) desk.classList.toggle("locked", !!(desk.classList.contains("show") && locked));
     paintBossHint();
     paintCooldown();
   }
@@ -2660,7 +2734,7 @@ function drawFig(c, x, y, rot, scale, cut) {
         atkBtn.classList.add("ready-pop");
       }
       var lab = atkBtn.querySelector(".atk-lab");
-      if (lab) lab.textContent = "攻擊";
+      if (lab && !atkBtn.classList.contains("locked")) lab.textContent = "攻擊";
     }
     var desk = document.getElementById("deskAtk");
     if (desk) {
@@ -2677,11 +2751,8 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
   function shouldShowAtkBtnDesk() {
     if (state !== "play" && state !== "boss") return false;
-    if (guide && guide.on && guide.step < 2) return false;
-    if (state === "boss") return true;
-    if (guide && guide.on && guide.step >= 2) return true;
-    if (state === "play" && stageIdx() >= 1) return true;
-    return false;
+    if (guide && guide.on) return guide.step >= 2;
+    return true;
   }
   function showAtkCallout() {
     if (!atkCallout || !isTouchUi() || !shouldShowAtkBtn()) return;
@@ -3303,6 +3374,8 @@ function drawFig(c, x, y, rot, scale, cut) {
       var mp = mouthPos();
       floater(mp.x, mp.y - 70, "花生成為" + now.stage.name + "！", "#FFCC00", 24);
       burst(player.x, player.y - 80 * bodyScale(), "#FFCC00", 28, "star");
+      if (now.idx >= 1 && prev < 1 && typeof maybeOfferAtkUnlock === "function") maybeOfferAtkUnlock();
+      if (typeof paintAtkBtn === "function") paintAtkBtn();
     }
     /* Boss starts after the minion sequence + 超級花生, not at the first 100 growth tick. */
   }
@@ -3819,9 +3892,10 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
     return best;
   }
-  /* GUIDE_V3 */ /* GUIDE_V3_QA2 */ /* GUIDE_V3_DROP */ /* GUIDE_V3_FIX2 */ /* GUIDE_V3_LANE */ /* GUIDE_V3_SASA */ /* GUIDE_V3_TEL */ /* GUIDE_V3_LOCK */ /* GUIDE_V3_PACE */ /* GUIDE_V3_FUN */ /* GUIDE_V3_BUFF */ /* GUIDE_V3_STEAL */ /* GUIDE_V3_SASA2 */ /* GUIDE_V3_QUEUE */
+  /* GUIDE_V3 */ /* GUIDE_V3_QA2 */ /* GUIDE_V3_DROP */ /* GUIDE_V3_FIX2 */ /* GUIDE_V3_LANE */ /* GUIDE_V3_SASA */ /* GUIDE_V3_TEL */ /* GUIDE_V3_LOCK */ /* GUIDE_V3_PACE */ /* GUIDE_V3_FUN */ /* GUIDE_V3_BUFF */ /* GUIDE_V3_STEAL */ /* GUIDE_V3_SASA2 */ /* GUIDE_V3_QUEUE */ /* GUIDE_V3_TEACH */
   var TUTORIAL_KEY = "huashengBananaV3TutorialDone";
   var guide = { on: 0, step: 0, force: 0, moved: 0, ate: 0, startX: 0, t: 0, dodged: 0, hit: 0, picked: 0, disrupt: 0, bossDodge: 0 };
+  var atkUnlockHold = 0, atkUnlockSeen = 0, atkPulseT = 0, needMidHintT = 0;
   var seenIntro = {};
   var introT = 0;
   var introKind = null;
@@ -3841,12 +3915,12 @@ function drawFig(c, x, y, rot, scale, cut) {
     gorilla: "會丟木頭、跺地。看紅區閃！"
   };
   var GUIDE_STEPS = [
-    { icon: "🍌", line: "左右移動，接住香蕉長大！" },
-    { icon: "🚫", line: "碰到怪物不會扣分，也不會擋路。牠們會偷香蕉，打牠搶回來！" },
-    { icon: "👊", line: "可以打了！按「攻擊」鈕或空白鍵" },
-    { icon: "🎁", line: "撿起掉落的武器！" },
-    { icon: "⚠️", line: "偶爾會有「！」和紅標記從上面砸下來，往旁邊閃。危險時莎莎哥哥會來幫忙" },
-    { icon: "💥", line: "紅區要躲；破綻可暴擊；大招要自己按" }
+    { icon: "🍌", line: "左右移動，接住從上面掉下來的香蕉，讓花生長大！" },
+    { icon: "🚫", line: "碰到小怪不會扣血，也不會擋路。牠們會偷香蕉，打牠才能搶回來！" },
+    { icon: "👊", line: "變成「中花生」後才能攻擊。按「攻擊」鈕或空白鍵打小怪，把香蕉搶回來。" },
+    { icon: "🎁", line: "打倒小怪會掉武器，記得撿起來用！" },
+    { icon: "⚠️", line: "偶爾會有「！」和紅標記從上面砸下來，往旁邊閃。危險時莎莎哥哥會來幫忙。" },
+    { icon: "💥", line: "打老大時，紅區要躲；破綻可暴擊；大招要自己按。" }
   ];
   function allowHazards() {
     if (guide.on && guide.step === 4) return difficulty !== "easy";
@@ -3870,7 +3944,8 @@ function drawFig(c, x, y, rot, scale, cut) {
       card: document.getElementById("guideCard"),
       step: document.getElementById("guideStep"),
       icon: document.getElementById("guideIcon"),
-      line: document.getElementById("guideLine")
+      line: document.getElementById("guideLine"),
+      next: document.getElementById("guideNext")
     };
   }
   function paintGuideCard() {
@@ -3888,6 +3963,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (el.step) el.step.textContent = vis + " / " + tot;
     if (el.icon) el.icon.textContent = rec.icon;
     if (el.line) el.line.textContent = rec.line;
+    if (el.next) el.next.textContent = "點一下繼續 ▶";
   }
   function hideGuideCard() {
     var el = guideEls();
@@ -3903,7 +3979,6 @@ function drawFig(c, x, y, rot, scale, cut) {
     paintGuideCard();
     paintHud(); paintAtkBtn(); paintWeaponHud();
     if (typeof placePlayer === "function") placePlayer();
-    spawnGuideBananas();
   }
   function spawnGuideBananas() {
     var n, x;
@@ -3950,7 +4025,6 @@ function drawFig(c, x, y, rot, scale, cut) {
     guide.t = 0;
     paintGuideCard();
     paintAtkBtn();
-    enterGuideStep(guide.step);
   }
   function enterGuideStep(step) {
     if (step === 1) {
@@ -3987,36 +4061,106 @@ function drawFig(c, x, y, rot, scale, cut) {
   function tickGuide(dt) {
     if (!guide.on) return;
     guide.t += dt;
-    if (guide.step === 0) {
-      if (Math.abs(player.x - guide.startX) > 28) guide.moved = 1;
-      if (items.length < 1 && guide.t > 0.4) spawnGuideBananas();
-      if (guide.moved && guide.ate > 0) advanceGuide();
-    } else if (guide.step === 1) {
-      if (!minions.length && guide.t > 0.8) {
-        spawnMinion("A", "monkey");
-        if (minions[0]) { minions[0].x = cssW * 0.75; minions[0].y = floorY(); minions[0].state = "chase"; minions[0].t = 8; minions[0]._guide = 1; }
-      }
-      if (minions[0]) { minions[0].t = Math.max(minions[0].t, 4); minions[0].y = floorY(); }
-      /* No hurt attacks on easy/medium — just let the player see that walking past is safe. */
-      if (guide.t > 5) advanceGuide();
-    } else if (guide.step === 2) {
-      if (guide.hit || (minions[0] && minions[0].hp < minions[0].maxHp) || (minions[0] && minions[0].state === "dead")) {
-        if (minions[0] && minions[0].state === "dead") { advanceGuide(); }
-        else if (guide.hit || (minions[0] && minions[0].hp < minions[0].maxHp)) {
-          /* wait until dead, or if they dealt a hit keep waiting; auto-defeat after a hit + 1.2s so they see drop */
-          if (minions[0] && minions[0].hp < minions[0].maxHp && minions[0].state !== "dead" && guide.t > 1.6) defeatMinion(minions[0]);
-          if (minions[0] && minions[0].state === "dead") advanceGuide();
-        }
-      }
-      if (guide.t > 16) { if (minions[0] && minions[0].state !== "dead") defeatMinion(minions[0]); advanceGuide(); }
-    } else if (guide.step === 3) {
-      if (guide.picked || tempWep) advanceGuide();
-      if (guide.t > 12) advanceGuide();
-    } else if (guide.step === 4) {
-      if (guide.disrupt || guide.t > 8) advanceGuide();
-    } else if (guide.step === 5) {
-      if (guide.bossDodge || guide.t > 10) finishTutorial(false);
+  }
+  function gameplayHeld() {
+    return !!(previewFreeze || (guide && guide.on) || atkUnlockHold);
+  }
+  function tryAdvanceCaption() {
+    if (guide && guide.on) {
+      if ((guide.t || 0) < 0.28) return true;
+      advanceGuide();
+      return true;
     }
+    if (atkUnlockHold) {
+      dismissAtkUnlock();
+      return true;
+    }
+    return false;
+  }
+  function startAtkBtnPulse(sec) {
+    atkPulseT = sec == null ? 10 : sec;
+    if (atkBtn) {
+      atkBtn.classList.remove("pulse");
+      void atkBtn.offsetWidth;
+      atkBtn.classList.add("pulse");
+    }
+    var desk = document.getElementById("deskAtk");
+    if (desk) {
+      desk.classList.remove("pulse");
+      void desk.offsetWidth;
+      desk.classList.add("pulse");
+    }
+  }
+  function stopAtkBtnPulse() {
+    atkPulseT = 0;
+    if (atkBtn) atkBtn.classList.remove("pulse");
+    var desk = document.getElementById("deskAtk");
+    if (desk) desk.classList.remove("pulse");
+  }
+  function showNeedMidPeanutHint() {
+    if (needMidHintT > 0) return;
+    needMidHintT = 1.15;
+    var y = (typeof playerWalkY === "function") ? playerWalkY() - 110 : cssH * 0.4;
+    floater(cssW * 0.5, y, "中花生才能攻擊喔", "#FFE36A", 26);
+  }
+  function maybeOfferAtkUnlock() {
+    if (atkUnlockSeen) return;
+    if (!(state === "play" && typeof stageIdx === "function" && stageIdx() >= 1)) return;
+    if (guide && guide.on) return;
+    atkUnlockSeen = 1;
+    startAtkBtnPulse(10);
+    if (typeof paintAtkBtn === "function") paintAtkBtn();
+    if (window.__qaAuto || window.__skipTutorial) return;
+    if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+    atkUnlockHold = 1;
+    var card = document.getElementById("atkUnlockCard");
+    if (card) {
+      card.classList.add("show");
+      card.setAttribute("aria-hidden", "false");
+    }
+    document.body.classList.toggle("desk-atk", typeof isTouchUi === "function" ? !isTouchUi() : false);
+  }
+  function dismissAtkUnlock() {
+    atkUnlockHold = 0;
+    var card = document.getElementById("atkUnlockCard");
+    if (card) {
+      card.classList.remove("show");
+      card.setAttribute("aria-hidden", "true");
+    }
+  }
+  function drawAtkUnlockHints() {
+    if (!atkUnlockHold) return;
+    var mn = null, i, best = 1e9, d, x, y, r;
+    for (i = 0; i < minions.length; i++) {
+      if (!minions[i] || minions[i].state === "dead" || minions[i].state === "leave") continue;
+      d = Math.abs(minions[i].x - (player && player.x || cssW * 0.5));
+      if (d < best) { best = d; mn = minions[i]; }
+    }
+    if (!mn) return;
+    x = mn.x;
+    y = mn.y - (mn.h || 90) * 0.55;
+    r = Math.max(48, (mn.h || 90) * 0.62);
+    ctx.save();
+    ctx.strokeStyle = "#FFCC00";
+    ctx.lineWidth = 5;
+    ctx.setLineDash([10, 7]);
+    ctx.beginPath();
+    ctx.arc(x, y, r + Math.sin((typeof decorT !== "undefined" ? decorT : 0) * 6) * 4, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.fillStyle = "rgba(0, 28, 52, 0.92)";
+    ctx.strokeStyle = "#FFCC00";
+    ctx.lineWidth = 3;
+    ctx.font = "900 16px PingFang TC, Microsoft JhengHei, sans-serif";
+    ctx.textAlign = "center";
+    var lab = "打這隻小怪", lw = Math.max(96, ctx.measureText(lab).width + 18), ly = mn.y - (mn.h || 90) - 52;
+    ctx.beginPath();
+    if (ctx.roundRect) ctx.roundRect(x - lw / 2, ly - 16, lw, 26, 10);
+    else ctx.rect(x - lw / 2, ly - 16, lw, 26);
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#FFE36A";
+    ctx.fillText(lab, x, ly + 3);
+    ctx.restore();
   }
   function showEnemyIntro(kind) {
     if (guide && guide.on) return;
@@ -4070,14 +4214,14 @@ function drawFig(c, x, y, rot, scale, cut) {
   function drawMinionBadge(mn, h) {
     if (!mn || mn.state === "dead") return;
     var can = canFightMinion(mn);
-    var x = mn.x, y = mn.y - h - 10;
+    var x = mn.x, y = mn.y - h - 48;
     ctx.save();
     ctx.textAlign = "center";
     ctx.font = "800 15px PingFang TC, Microsoft JhengHei, sans-serif";
-    var main = can ? "可以打！" : "還不能打，先長大";
-    var sub = can ? "" : ("🔒 " + needStageLabel(mn));
-    var w = Math.max(84, ctx.measureText(main).width + 18);
-    var bh = sub ? 34 : 22;
+    var main = can ? "可以打！" : ("🔒 " + (needStageLabel(mn) || "還不能打"));
+    var sub = "";
+    var w = Math.max(78, ctx.measureText(main).width + 16);
+    var bh = 20;
     ctx.fillStyle = can ? "rgba(20,110,40,0.92)" : "rgba(150,20,20,0.94)";
     ctx.strokeStyle = can ? "#7DDA6A" : "#FF8A8A";
     ctx.lineWidth = 2;
@@ -4098,32 +4242,32 @@ function drawFig(c, x, y, rot, scale, cut) {
   function drawMinionHpBar(mn, sprH) {
     if (!mn || mn.state === "dead") return;
     var can = typeof canFightMinion === "function" ? canFightMinion(mn) : true;
-    var badgeH = can ? 22 : 34;
-    var yBadgeBottom = (mn.y - sprH - 10);
-    var w = Math.max(48, Math.min(78, sprH * 0.72));
+    var w = Math.max(108, Math.min(148, sprH * 1.15));
+    var bh = 14;
     var x = mn.x - w / 2;
-    var y = yBadgeBottom + 3;
-    var bh = 7;
+    var y = mn.y - sprH - 28;
     var max = Math.max(1, mn.maxHp || mn.hp || 1);
     var shown = mn.hpShown == null ? mn.hp : mn.hpShown;
     var frac = clamp(mn.hp / max, 0, 1);
     var chip = clamp(shown / max, 0, 1);
     ctx.save();
-    ctx.fillStyle = "rgba(0,0,0,0.45)";
-    if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x - 1, y - 1, w + 2, bh + 2, 3); ctx.fill(); }
-    else ctx.fillRect(x - 1, y - 1, w + 2, bh + 2);
+    ctx.fillStyle = "rgba(0,0,0,0.78)";
+    if (ctx.roundRect) { ctx.beginPath(); ctx.roundRect(x - 3, y - 3, w + 6, bh + 6, 6); ctx.fill(); }
+    else ctx.fillRect(x - 3, y - 3, w + 6, bh + 6);
+    ctx.fillStyle = "#1a1208";
+    ctx.fillRect(x, y, w, bh);
     if (chip > frac + 0.01) {
-      ctx.fillStyle = "rgba(255,200,80,0.9)";
+      ctx.fillStyle = "#FFC44D";
       ctx.fillRect(x, y, w * chip, bh);
     }
     if (can) {
-      ctx.fillStyle = mn.hurtT > 0 ? "#FFF4A8" : (frac > 0.45 ? "#7DDA6A" : "#FF8A8A");
+      ctx.fillStyle = mn.hurtT > 0 ? "#FFF4A8" : (frac > 0.5 ? "#3DDC6A" : (frac > 0.25 ? "#FFB000" : "#FF4D4D"));
     } else {
-      ctx.fillStyle = "rgba(160,160,160,0.85)";
+      ctx.fillStyle = "#7A8BA0";
     }
     ctx.fillRect(x, y, w * frac, bh);
-    ctx.strokeStyle = can ? "rgba(255,255,255,0.35)" : "rgba(200,200,200,0.4)";
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = can ? "#FFE36A" : "#D0D6DE";
+    ctx.lineWidth = 2.5;
     var def = typeof activeWeaponDef === "function" ? activeWeaponDef() : null;
     var dmg = (def && def.dmg) || 8;
     var hits = Math.max(1, Math.ceil(max / Math.max(1, dmg)));
@@ -4133,14 +4277,20 @@ function drawFig(c, x, y, rot, scale, cut) {
       var tx = x + w * (i / segs);
       ctx.beginPath(); ctx.moveTo(tx, y); ctx.lineTo(tx, y + bh); ctx.stroke();
     }
-    ctx.strokeStyle = can ? "rgba(0,20,0,0.5)" : "rgba(40,40,40,0.5)";
+    ctx.strokeStyle = "#000";
+    ctx.lineWidth = 2;
     ctx.strokeRect(x, y, w, bh);
-    if (!can) {
-      ctx.font = "800 10px PingFang TC, Microsoft JhengHei, sans-serif";
-      ctx.fillStyle = "#FFE36A";
-      ctx.textAlign = "center";
-      ctx.fillText("🔒", mn.x, y + bh + 11);
-    }
+    ctx.strokeStyle = can ? "#FFE36A" : "#F2F5F8";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, bh - 1);
+    ctx.font = "900 12px PingFang TC, Microsoft JhengHei, sans-serif";
+    ctx.textAlign = "center";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(0,0,0,0.75)";
+    ctx.fillStyle = "#fff";
+    var hpLab = can ? "HP" : "🔒 HP";
+    ctx.strokeText(hpLab, mn.x, y - 5);
+    ctx.fillText(hpLab, mn.x, y - 5);
     ctx.restore();
   }
   function spawnHazard(h) {
@@ -4468,7 +4618,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       x: x, y: floorY(), vx: 0, vy: 0, kbX: 0, kbY: 0, face: -side, h: def.h, speed: def.speed,
       state: "enter", t: 0, throwCd: rand(1.2, t.throwCd), hurtT: 0, steal: null, drop: def.drop,
       hitLock: 0, swarm: def.swarm || 0, warnX: x, warnR: 50, _ph: rand(0, 8),
-      greed: 0, _stolen: 0, _stolenPts: 0, _stealCd: difficulty === "easy" ? 1.15 : 0.7, liveT: 0
+      greed: 0, _stolen: 0, _stolenPts: 0, _stealCd: difficulty === "easy" ? 1.15 : difficulty === "medium" ? 0.85 : difficulty === "hard" ? 1.45 : 1.15, liveT: 0
     });
     var last = minions[minions.length - 1];
     var hm = difficulty === "hell" ? 1.35 : difficulty === "hard" ? 1.2 : 1;
@@ -4765,8 +4915,13 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
   function stealCooldown(mn) {
     var greed = Math.min(5, (mn && mn.greed) || 0);
-    var base = difficulty === "easy" ? 5.2 : difficulty === "medium" ? 2.6 : difficulty === "hard" ? 1.6 : 1.2;
-    return base / (1 + greed * 0.18);
+    var base = difficulty === "easy" ? 5.2 : difficulty === "medium" ? 2.6 : difficulty === "hard" ? 2.9 : 2.15;
+    /* Narrow (mobile) lanes let one minion contest almost every banana; ease hard/hell a little there. */
+    if (typeof cssW !== "undefined" && cssW < 520) {
+      if (difficulty === "hard") base *= 1.18;
+      else if (difficulty === "hell") base *= 1.12;
+    }
+    return base / (1 + greed * 0.16);
   }
   function minionLeaveT() {
     if (difficulty === "easy") return 13;
@@ -4911,6 +5066,8 @@ function drawFig(c, x, y, rot, scale, cut) {
     mn.state = "reach";
     mn.steal = fr;
     var reachSpd = Math.max(220, cssW * 0.36, (mn.speed || 70) * 2.1);
+    if (difficulty === "hard") reachSpd *= (cssW < 520 ? 0.72 : 0.82);
+    else if (difficulty === "hell") reachSpd *= (cssW < 520 ? 0.78 : 0.88);
     mn.t = Math.min(2.8, Math.max(difficulty === "easy" ? 1.5 : 1.25, Math.abs(fr.x - mn.x) / reachSpd + 0.7));
     mn._reachT = 0;
     mn._reachX = fr.x;
@@ -5888,6 +6045,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       }
     }
     if (typeof drawStealFX === "function") drawStealFX();
+    if (typeof drawAtkUnlockHints === "function") drawAtkUnlockHints();
   }
   function drawMinionWepItem(it, t) {
     var icon = (it.wep === "coco") ? "coco" : "sling";
@@ -6698,6 +6856,18 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
 
   function tryFire(manual) {
+    if (guide && guide.on) {
+      if (manual && typeof tryAdvanceCaption === "function") tryAdvanceCaption();
+      return;
+    }
+    if (atkUnlockHold) {
+      if (manual && typeof dismissAtkUnlock === "function") dismissAtkUnlock();
+      return;
+    }
+    if (state === "play" && typeof stageIdx === "function" && stageIdx() < 1) {
+      if (manual && typeof showNeedMidPeanutHint === "function") showNeedMidPeanutHint();
+      return;
+    }
     if (state !== "play" && state !== "boss") return;
     if (state === "boss" && bossIntro > 0) return;
     if (state === "boss" && playerStunT > 0) return;
@@ -7504,7 +7674,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (typeof resetBossFight === "function") resetBossFight();
     if (typeof paintTempWep === "function") paintTempWep();
     if (typeof paintUltHud === "function") paintUltHud();
-    justStaged = 0; transformT = 0; grab = 0; bossHp = 0; bossIntro = 0;
+    justStaged = 0; transformT = 0; grab = 0; bossHp = 0; bossIntro = 0; atkUnlockHold = 0; atkUnlockSeen = 0; atkPulseT = 0; needMidHintT = 0; if (typeof dismissAtkUnlock === "function") dismissAtkUnlock();
     monsterStun = 0; weaponCd = 0.8; playerBuffs = {}; bossBuffs = {}; if (typeof paintBuffHud === 'function') paintBuffHud();
     shark.active = false; shark.uses = 0; shark.cool = 2; shark._bossT = 0; shark._hits = 0; shark._scoreStreak = 0; shark.protectT = 0; sasaHintT = 0;
     warnFlashT = 0; seenDodgeHint = {}; dodgeContactT = 0;
@@ -7727,6 +7897,22 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (typeof paintCooldown === "function") paintCooldown();
       return;
     }
+    if ((guide && guide.on) || atkUnlockHold) {
+      if (guide && guide.on && typeof tickGuide === "function") tickGuide(dt);
+      if (needMidHintT > 0) needMidHintT -= dt;
+      if (atkPulseT > 0) {
+        atkPulseT -= dt;
+        if (atkPulseT <= 0) stopAtkBtnPulse();
+      }
+      if (player && typeof playerWalkY === "function") player.y = playerWalkY();
+      if (player) {
+        player.nextBlink = (player.nextBlink || 1) - dt;
+        if (player.nextBlink <= 0) { player.blink = 0.16; player.nextBlink = 3; }
+        if (player.blink > 0) player.blink -= dt;
+      }
+      if (typeof paintCooldown === "function") paintCooldown();
+      return;
+    }
     if (typeof ultFX !== "undefined" && ultFX.on) {
       ultFX.t += dt;
       if (typeof tickUltFX === "function") tickUltFX();
@@ -7783,6 +7969,11 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (atkCalloutT > 0) {
       atkCalloutT -= dt;
       if (atkCalloutT <= 0 && atkCallout) atkCallout.classList.remove("show");
+    }
+    if (needMidHintT > 0) needMidHintT -= dt;
+    if (atkPulseT > 0) {
+      atkPulseT -= dt;
+      if (atkPulseT <= 0) stopAtkBtnPulse();
     }
     if (weaponCd > 0) weaponCd -= dt;
     if (typeof paintCooldown === "function") paintCooldown();
@@ -8116,6 +8307,10 @@ function drawFig(c, x, y, rot, scale, cut) {
 
     window.addEventListener("keydown", function (e) {
       var k = e.key;
+      if ((k === "Enter" || k === " " || k === "Spacebar") && typeof tryAdvanceCaption === "function" && tryAdvanceCaption()) {
+        e.preventDefault();
+        return;
+      }
       if (k === "ArrowLeft" || k === "a" || k === "A") { keys.left = true; e.preventDefault(); }
       if (k === "ArrowRight" || k === "d" || k === "D") { keys.right = true; e.preventDefault(); }
       if (k === "Enter") {
@@ -8152,7 +8347,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       return src.clientX - rect.left;
     }
     function isUi(el) {
-      return !!(el && el.closest && el.closest("#mute, #btn, #btn2, #bookBtn, #book, #bookClose, #diffs, #pads, #overlay, #atkBtn, #atkCallout, #ultBtn, #tempWep, #guideCard, #guideSkip, #guideReplay, #enemyIntro"));
+      return !!(el && el.closest && el.closest("#mute, #btn, #btn2, #bookBtn, #book, #bookClose, #diffs, #pads, #overlay, #atkBtn, #atkCallout, #ultBtn, #tempWep, #guideCard, #guideSkip, #guideReplay, #guideNext, #atkUnlockCard, #enemyIntro"));
     }
     function isTouchEvt(e) {
       return !!(e && (e.type.indexOf("touch") === 0 || e.pointerType === "touch" || (e.touches && e.touches.length)));
@@ -8160,6 +8355,11 @@ function drawFig(c, x, y, rot, scale, cut) {
     function down(e) {
       audio.ensure();
       if (isUi(e.target)) return;
+      if (typeof tryAdvanceCaption === "function" && ((guide && guide.on) || atkUnlockHold)) {
+        tryAdvanceCaption();
+        if (e.cancelable) e.preventDefault();
+        return;
+      }
       if (isTouchEvt(e)) {
         touchMode = true;
         lastTouchAt = Date.now();
@@ -8250,6 +8450,17 @@ function drawFig(c, x, y, rot, scale, cut) {
     bindAtkBtn();
     var gs = document.getElementById("guideSkip");
     if (gs) gs.addEventListener("click", function (e) { e.stopPropagation(); if (typeof skipTutorial === "function") skipTutorial(); });
+    var gc = document.getElementById("guideCard");
+    if (gc) gc.addEventListener("click", function (e) {
+      if (e.target && e.target.closest && e.target.closest("#guideSkip")) return;
+      e.stopPropagation();
+      if (typeof tryAdvanceCaption === "function") tryAdvanceCaption();
+    });
+    var auc = document.getElementById("atkUnlockCard");
+    if (auc) auc.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (typeof dismissAtkUnlock === "function") dismissAtkUnlock();
+    });
     var gr = document.getElementById("guideReplay");
     if (gr) gr.addEventListener("click", function (e) { e.stopPropagation(); if (typeof replayTutorial === "function") replayTutorial(); });
     if (ultBtn) {
@@ -9336,6 +9547,10 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (state === "play" && !currentCostume && growth >= 20) {
         currentCostume = "sailor_dress"; collected.sailor_dress = 1;
       }
+      if (typeof atkUnlockHold !== "undefined" && atkUnlockHold) {
+        if (!window.__sawAtkUnlock) { window.__sawAtkUnlock = 1; if (typeof note === "function") note("atk-unlock", { shown: 1 }); }
+        if (typeof dismissAtkUnlock === "function") dismissAtkUnlock();
+      }
       if (state === "play" && stageIdx() >= 1 && currentCostume && !(ultFX && ultFX.on)) tryFire(true);
       if (state === "boss" && playerStunT <= 0 && !(ultFX && ultFX.on)) {
         if (ultMeter >= ULT_MAX) tryUlt();
@@ -9722,11 +9937,160 @@ function drawFig(c, x, y, rot, scale, cut) {
   };
 
 
+  window.__qaTeach = function () {
+    var issues = [], rec = {}, nextEl, i, found, acc, fr;
+    function tick(n) { var k; for (k = 0; k < n; k++) update(1 / 30); }
+    window.__qaAuto = false;
+    window.__skipTutorial = false;
+    previewFreeze = 0;
+    try { localStorage.removeItem("huashengBananaV3TutorialDone"); } catch (e) {}
+    difficulty = "medium";
+    startGame();
+    rec.started = !!(guide && guide.on);
+    if (!rec.started) issues.push("tutorial did not start");
+    nextEl = document.getElementById("guideNext");
+    rec.prompt = (nextEl && nextEl.textContent) || "";
+    if (!/點一下繼續/.test(rec.prompt)) issues.push("missing 點一下繼續 prompt");
+    rec.card0 = ((document.getElementById("guideLine") || {}).textContent || "");
+    if (!/香蕉/.test(rec.card0)) issues.push("first caption missing");
+    tick(60);
+    rec.heldAt2s = { on: !!(guide && guide.on), step: guide && guide.step, items: items.length, minions: minions.length };
+    if (!(guide && guide.on && guide.step === 0)) issues.push("caption did not wait for a tap");
+    if (items.length) issues.push("bananas fell during first caption");
+    if (minions.length) issues.push("minion during first caption");
+    /* Space / enter / tap all go through tryAdvanceCaption after the debounce. */
+    tick(12);
+    if (!tryAdvanceCaption()) issues.push("tap did not advance");
+    rec.card1 = ((document.getElementById("guideLine") || {}).textContent || "");
+    if (guide && guide.step !== 1) issues.push("did not advance to caption 2");
+    tick(12);
+    tryAdvanceCaption();
+    rec.attackCaption = ((document.getElementById("guideLine") || {}).textContent || "");
+    if (!/中花生/.test(rec.attackCaption)) issues.push("attack caption missing 中花生 unlock");
+    var guard = 0;
+    while (guide && guide.on && guard++ < 10) { tick(12); tryAdvanceCaption(); }
+    rec.afterLast = { on: !!(guide && guide.on), state: state, items0: items.length };
+    if (guide && guide.on) issues.push("tutorial did not finish after last caption");
+    tick(40);
+    rec.itemsAfter = items.length;
+    if (!items.length) issues.push("bananas did not start after the last caption");
+
+    /* Skip option */
+    window.__skipTutorial = false;
+    try { localStorage.removeItem("huashengBananaV3TutorialDone"); } catch (e) {}
+    startGame();
+    if (!(guide && guide.on)) issues.push("replay tutorial did not start");
+    skipTutorial();
+    rec.skipped = { on: !!(guide && guide.on), state: state };
+    if (guide && guide.on) issues.push("skip did not end the tutorial");
+
+    /* Locked attack hint */
+    window.__skipTutorial = true;
+    startGame();
+    if (guide) { guide.on = 0; hideGuideCard(); }
+    growth = 0; paintAtkBtn();
+    tryFire(true);
+    found = 0;
+    for (i = 0; i < floaters.length; i++) if (floaters[i] && /中花生才能攻擊喔/.test(floaters[i].text || "")) found = 1;
+    rec.lockedHint = found;
+    if (!found) issues.push("missing 中花生才能攻擊喔 hint");
+
+    /* Unlock callout at 中花生 */
+    window.__qaAuto = false;
+    window.__skipTutorial = false;
+    addGrowth(28);
+    rec.unlock = {
+      hold: !!atkUnlockHold,
+      seen: !!atkUnlockSeen,
+      card: !!(document.getElementById("atkUnlockCard") && document.getElementById("atkUnlockCard").classList.contains("show")),
+      pulse: !!(atkBtn && atkBtn.classList.contains("pulse"))
+    };
+    if (!rec.unlock.hold || !rec.unlock.card) issues.push("中花生 unlock callout did not pause");
+    tick(20);
+    rec.unlockHeld = { hold: !!atkUnlockHold, itemsMove: 0 };
+    dismissAtkUnlock();
+    if (atkUnlockHold) issues.push("unlock callout did not dismiss");
+
+    return { issues: issues, rec: rec, pass: issues.length === 0 };
+  };
+  window.__qaTeachPreview = function (kind) {
+    previewFreeze = 0;
+    window.__qaAuto = false;
+    function freeze() {
+      if (typeof paintGuideCard === "function") paintGuideCard();
+      if (typeof paintHud === "function") paintHud();
+      if (typeof paintAtkBtn === "function") paintAtkBtn();
+      if (typeof placePlayer === "function") placePlayer();
+      previewFreeze = 1;
+    }
+    if (kind === "caption") {
+      window.__skipTutorial = false;
+      try { localStorage.removeItem("huashengBananaV3TutorialDone"); } catch (e) {}
+      difficulty = "medium";
+      if (typeof paintDiff === "function") paintDiff();
+      startGame();
+      touchMode = true;
+      freeze();
+      return {
+        card: ((document.getElementById("guideLine") || {}).textContent || ""),
+        next: ((document.getElementById("guideNext") || {}).textContent || ""),
+        show: !!(document.getElementById("guideCard") && document.getElementById("guideCard").classList.contains("show"))
+      };
+    }
+    if (kind === "atk-unlock") {
+      window.__skipTutorial = true;
+      difficulty = "medium";
+      startGame();
+      if (guide) { guide.on = 0; if (typeof hideGuideCard === "function") hideGuideCard(); }
+      touchMode = true;
+      player.x = cssW * 0.32;
+      growth = 28;
+      minions = [];
+      spawnMinion("A", "monkey");
+      if (minions[0]) {
+        minions[0].x = cssW * 0.42; minions[0].y = floorY();
+        minions[0].state = "chase"; minions[0].t = 8; minions[0]._stealCd = 9;
+      }
+      items = []; spawnAcc = 99;
+      if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+      atkUnlockSeen = 0;
+      window.__skipTutorial = false;
+      window.__qaAuto = false;
+      maybeOfferAtkUnlock();
+      if (typeof paintAtkBtn === "function") paintAtkBtn();
+      freeze();
+      return {
+        hold: !!atkUnlockHold,
+        show: !!(document.getElementById("atkUnlockCard") && document.getElementById("atkUnlockCard").classList.contains("show")),
+        growth: growth, minions: minions.length
+      };
+    }
+    /* hp-bar */
+    window.__skipTutorial = true;
+    difficulty = "medium";
+    startGame();
+    if (guide) { guide.on = 0; if (typeof hideGuideCard === "function") hideGuideCard(); }
+    touchMode = true;
+    player.x = cssW * 0.32;
+    growth = 0;
+    minions = [];
+    spawnMinion("A", "monkey");
+    if (minions[0]) {
+      minions[0].x = cssW * 0.48; minions[0].y = floorY();
+      minions[0].state = "chase"; minions[0].t = 8; minions[0]._stealCd = 9;
+    }
+    items = []; spawnAcc = 99;
+    if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+    if (typeof paintAtkBtn === "function") paintAtkBtn();
+    freeze();
+    return { growth: growth, can: canFightMinion(minions[0]), hp: minions[0] && minions[0].hp };
+  };
   window.__qaMinionGaps = function (seconds, diff, mode) {
     seconds = seconds || 160;
     diff = diff || "easy";
     mode = mode || "fight"; /* fight = catch + attack when allowed; eat = catch only */
     window.__skipTutorial = true;
+    window.__qaAuto = true;
     previewFreeze = 0;
     difficulty = diff;
     startGame();
@@ -10225,53 +10589,27 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (!(guide && guide.on)) issues.push("tutorial did not start for a first-time player");
     var startRec = note("tut-start");
     if (!startRec.card) issues.push("tutorial card has no text");
+    var nextEl = document.getElementById("guideNext");
+    if (!nextEl || !/點一下繼續/.test(nextEl.textContent || "")) issues.push("missing 點一下繼續 prompt");
+    if (items.length) issues.push("bananas already falling at first caption");
+    if (minions.length) issues.push("minion on screen during first caption");
+    tick(90);
+    if (!(guide && guide.on && guide.step === 0)) issues.push("caption auto-advanced without a tap");
+    if (items.length) issues.push("bananas fell while the first caption was still up");
+    if (minions.length) issues.push("minion appeared while the first caption was still up");
 
-    var guard = 0, it, drop;
-    keys.right = true; tick(18); keys.right = false;
-    while (guide && guide.on && guide.step === 0 && guard++ < 200) {
-      it = items[0];
-      if (it) player.x = it.x;
-      tick(5);
+    var guard = 0, it, drop, fruitDuring = 0, minionDuring = 0;
+    while (guide && guide.on && guard++ < 12) {
+      tick(12);
+      if (items.length) fruitDuring++;
+      if (minions.length) minionDuring++;
+      if (typeof advanceGuide === "function") advanceGuide();
     }
-    note("after-step0", { ate: !!(guide && guide.ate), moved: !!(guide && guide.moved) });
-
-    guard = 0;
-    while (guide && guide.on && guide.step === 1 && guard++ < 220) {
-      if (minions[0]) player.x = minions[0].x < cssW * 0.5 ? cssW * 0.8 : cssW * 0.2;
-      tick(5);
-    }
-    note("after-step1");
-
+    if (fruitDuring) issues.push("bananas fell during captions");
+    if (minionDuring) issues.push("minion during captions");
+    note("after-captions", { fruitDuring: fruitDuring, minionDuring: minionDuring });
     currentCostume = "cinderella"; collected.cinderella = 1;
-    guard = 0;
-    while (guide && guide.on && guide.step === 2 && guard++ < 280) {
-      weaponCd = 0;
-      if (minions[0] && minions[0].state !== "dead") {
-        player.x = minions[0].x - 20;
-        tryFire(true);
-      }
-      tick(4);
-    }
-    note("after-step2");
 
-    guard = 0;
-    while (guide && guide.on && guide.step === 3 && guard++ < 200) {
-      drop = null;
-      items.forEach(function (x) { if (x.type === "minionWep") drop = x; });
-      if (drop) { player.x = drop.x; drop.grace = 0; }
-      tick(4);
-    }
-    note("after-step3", { picked: !!(tempWep) });
-
-    guard = 0;
-    while (guide && guide.on && guide.step === 4 && guard++ < 180) tick(5);
-    note("after-step4");
-
-    guard = 0;
-    while (guide && guide.on && guide.step === 5 && guard++ < 240) {
-      if (state === "boss" && typeof bossSafeX === "function") { pointerDown = true; targetX = bossSafeX(); }
-      tick(5);
-    }
     var post = note("after-tutorial", { hintT: sasaHintT });
     if (guide && guide.on) issues.push("tutorial did not finish");
     if (state !== "play" && state !== "boss") issues.push("unexpected state after tutorial: " + state);
@@ -10305,6 +10643,10 @@ function drawFig(c, x, y, rot, scale, cut) {
       }
       if (state === "play" && !currentCostume && growth >= 20) {
         currentCostume = "sailor_dress"; collected.sailor_dress = 1;
+      }
+      if (typeof atkUnlockHold !== "undefined" && atkUnlockHold) {
+        if (!window.__sawAtkUnlock) { window.__sawAtkUnlock = 1; if (typeof note === "function") note("atk-unlock", { shown: 1 }); }
+        if (typeof dismissAtkUnlock === "function") dismissAtkUnlock();
       }
       if (state === "play" && stageIdx() >= 1 && currentCostume && !(ultFX && ultFX.on)) tryFire(true);
       if (state === "boss" && playerStunT <= 0 && !(ultFX && ultFX.on)) {
