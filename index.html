@@ -2903,7 +2903,7 @@ function drawFig(c, x, y, rot, scale, cut) {
         if (hintFamily(floaters[i].text) === fam && floaters[i].life > 0.3) return;
       }
     }
-    var important = /往旁邊閃|先走開|躲開了|莎莎哥哥|被偷了|搶回來|小怪會偷/.test(String(text));
+    var important = /往旁邊閃|先走開|躲開了|莎莎哥哥|別欺負花生|我會保護你|被偷了|搶回來|小怪會偷/.test(String(text));
     if (!important) {
       var live = 0, fi;
       for (fi = 0; fi < floaters.length; fi++) if (floaters[fi] && floaters[fi].life > 0.15) live++;
@@ -3780,7 +3780,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
     return best;
   }
-  /* GUIDE_V3 */ /* GUIDE_V3_QA2 */ /* GUIDE_V3_DROP */ /* GUIDE_V3_FIX2 */ /* GUIDE_V3_LANE */ /* GUIDE_V3_SASA */ /* GUIDE_V3_TEL */ /* GUIDE_V3_LOCK */ /* GUIDE_V3_PACE */ /* GUIDE_V3_FUN */ /* GUIDE_V3_BUFF */ /* GUIDE_V3_STEAL */
+  /* GUIDE_V3 */ /* GUIDE_V3_QA2 */ /* GUIDE_V3_DROP */ /* GUIDE_V3_FIX2 */ /* GUIDE_V3_LANE */ /* GUIDE_V3_SASA */ /* GUIDE_V3_TEL */ /* GUIDE_V3_LOCK */ /* GUIDE_V3_PACE */ /* GUIDE_V3_FUN */ /* GUIDE_V3_BUFF */ /* GUIDE_V3_STEAL */ /* GUIDE_V3_SASA2 */
   var TUTORIAL_KEY = "huashengBananaV3TutorialDone";
   var guide = { on: 0, step: 0, force: 0, moved: 0, ate: 0, startX: 0, t: 0, dodged: 0, hit: 0, picked: 0, disrupt: 0, bossDodge: 0 };
   var seenIntro = {};
@@ -7105,20 +7105,211 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
     return null;
   }
+  function sharkDrawSize() {
+    var h = 92 * (player.scale || 1) * 1.15;
+    return { h: h, w: h * 1.55 };
+  }
+  function sharkBelowPeanutY() {
+    /* Shark sprite center must stay fully below 花生's feet. */
+    var sz = sharkDrawSize();
+    return playerWalkY() + 18 + sz.h * 0.52;
+  }
+  function sharkPreferredY(aim) {
+    var y = aim && aim.y != null ? aim.y : (floorY() - 60);
+    return Math.max(y, sharkBelowPeanutY());
+  }
+  function sharkOverlapsPeanut() {
+    if (!shark || !shark.active) return false;
+    var sz = sharkDrawSize();
+    var ph = spriteH();
+    var pr = Math.max(36, ph * 0.42);
+    var pad = 18;
+    var overlapX = Math.abs(shark.x - player.x) < (sz.w * 0.48 + pr + pad);
+    var top = shark.y - sz.h * 0.5, bot = shark.y + sz.h * 0.5;
+    var pTop = player.y - ph, pBot = player.y + 8;
+    var overlapY = bot > pTop - 8 && top < pBot + 8;
+    return overlapX && overlapY;
+  }
+  function clampSharkClearOfPeanut() {
+    if (!shark || !shark.active) return;
+    var floorCap = floorY() - 18;
+    var minY = sharkBelowPeanutY();
+    /* In play, always travel in the lower (minion) corridor. */
+    if (state !== "boss") {
+      if (shark.y < minY) shark.y = minY;
+    } else if (sharkOverlapsPeanut() || Math.abs(shark.x - player.x) < spriteH() * 0.55) {
+      if (shark.y < minY) shark.y = minY;
+    }
+    if (shark.y > floorCap) shark.y = floorCap;
+  }
   function sharkAim() {
-    var lane = (typeof playerLaneY === "function") ? playerLaneY() : playerWalkY();
     if (state === "boss") {
-      return { x: monster.x, y: (monster.y || playerWalkY()) - 70 * (monster.sc || 1), kind: "boss", ref: null };
+      var my = (monster.y || floorY()) - 56 * (monster.sc || 1);
+      return { x: monster.x, y: Math.max(my, sharkBelowPeanutY()), kind: "boss", ref: null };
     }
     var mn = currentRescueMinion();
     if (mn) {
       var hb = typeof minionHitbox === "function" ? minionHitbox(mn) : { x: mn.x, y: mn.y - (mn.h || 80) * 0.48 };
-      /* Stay on 花生's high lane; if the minion has reared up, bite at its body. */
-      var y = hb.y;
-      if (y > playerWalkY() + 24) y = lane;
-      return { x: mn.x, y: y, kind: "minion", ref: mn };
+      return { x: mn.x, y: Math.max(hb.y, sharkBelowPeanutY()), kind: "minion", ref: mn };
     }
-    return { x: player.x + (player.x < cssW * 0.5 ? 70 : -70), y: lane, kind: "lane", ref: null };
+    /* No minion: a protective under-pass, clearly below 花生, not a charge at her. */
+    var side = player.x < cssW * 0.5 ? 1 : -1;
+    return { x: player.x + side * Math.max(110, spriteH() * 0.8), y: sharkBelowPeanutY(), kind: "guard", ref: null };
+  }
+  function startShark() {
+    shark.active = true;
+    shark.phase = "in";
+    shark.t = 0;
+    shark.didHit = false;
+    shark.uses += 1;
+    shark.protectT = 2.6;
+    var aim = sharkAim();
+    /* Enter from the TARGET's side so the path never crosses 花生's body. */
+    var fromRight = aim.x >= player.x;
+    if (Math.abs(aim.x - player.x) < 24) fromRight = player.x < cssW * 0.5;
+    shark.enterSign = fromRight ? 1 : -1;
+    shark.flip = fromRight ? -1 : 1; /* +1 means swimming right, toward the target */
+    shark.x = fromRight ? cssW + 170 : -170;
+    shark.y = sharkPreferredY(aim);
+    clampSharkClearOfPeanut();
+    floater(cssW * 0.5, Math.max(playTop() + 40, playerWalkY() - 96), "莎莎哥哥來救你了！", "#7EC8FF", 28);
+    burst(player.x, player.y - spriteH() * 0.62, "#FF8AB8", 16, "star");
+    burst(player.x, player.y - spriteH() * 0.62, "#7EC8FF", 10, "spark");
+    if (audio.growl) audio.growl();
+    if (audio.bonus) audio.bonus();
+  }
+  function updateShark(dt) {
+    if (state === "boss") shark._bossT = (shark._bossT || 0) + dt;
+    if (shark.protectT > 0) shark.protectT -= dt;
+    if (!shark.active) {
+      if (shark.cool > 0) shark.cool -= dt;
+      maybeCallShark();
+      return;
+    }
+    shark.t += dt;
+    var aim = sharkAim(), tx = aim.x, ty = sharkPreferredY(aim);
+    if (shark.phase === "in") {
+      shark.x += (tx - shark.x) * Math.min(1, 3.2 * dt);
+      shark.y += (ty - shark.y) * Math.min(1, 3.2 * dt);
+      shark.y += Math.sin((typeof decorT !== "undefined" ? decorT : 0) * 8) * 8 * dt * 20;
+      clampSharkClearOfPeanut();
+      if (Math.hypot(shark.x - tx, shark.y - ty) < 54 || shark.t > 1.15) {
+        shark.phase = "bite";
+        shark.t = 0;
+      }
+    } else if (shark.phase === "bite") {
+      shark.x = lerp(shark.x, tx, 0.35);
+      shark.y = lerp(shark.y, ty, 0.35);
+      clampSharkClearOfPeanut();
+      if (!shark.didHit && shark.t > 0.12) {
+        shark.didHit = true;
+        var mx = tx, my = ty, mn = aim.ref;
+        if (aim.kind === "guard") {
+          /* Friendly under-pass only — no hit flash, shake, or numbers on 花生. */
+          burst(player.x, player.y - spriteH() * 0.7, "#FF8AB8", 18, "star");
+          floater(player.x, player.y - spriteH() * 0.95, "我會保護你！", "#FFB0D0", 22);
+        } else {
+          burst(mx, my, "#7EC8FF", 22, "star");
+          burst(mx, my, "#FFF", 12, "spark");
+          if (audio.punch) audio.punch();
+          floater(mx, my - 28, "別欺負花生！", "#7EC8FF", 24);
+        }
+        if (state === "play" && aim.kind !== "guard") {
+          addThreat(-48);
+          monsterStun = Math.max(monsterStun, 1.4);
+          if (monster && monster.x) monster.x += (monster.x >= player.x ? 34 : -34);
+          if (mn && mn.state !== "dead") {
+            var dmgM = Math.max(12, Math.round((mn.maxHp || 20) * 0.45));
+            mn.hp -= dmgM;
+            mn.hurtT = 0.5;
+            mn.kbX = (mn.x >= player.x ? 1 : -1) * 420;
+            mn.kbY = 0; /* never launch a minion into 花生's lane */
+            mn.hitLock = 0.85;
+            floater(mn.x, mn.y - (mn.h || 80) * 0.7, "-" + dmgM, "#7EC8FF", 22);
+            if (mn.hp <= 0 && typeof defeatMinion === "function") defeatMinion(mn);
+            else if (typeof punchDropStolen === "function") punchDropStolen(mn);
+          }
+        } else if (state === "boss") {
+          var dmg = Math.max(18, Math.round(bossMax * 0.34));
+          bossHp -= dmg;
+          grab = Math.max(0, grab - 42);
+          bossHitT = 0.28;
+          floater(mx, my - 50, "-" + dmg, "#FFF", 20);
+          paintHud();
+          if (bossHp <= 0) winGame();
+        }
+        /* A friendly sparkle on 花生 — never a red flash, shake, or knockback. */
+        burst(player.x, player.y - spriteH() * 0.55, "#FFE36A", 8, "spark");
+      }
+      if (shark.t > 0.7) { shark.phase = "out"; shark.t = 0; }
+    } else {
+      /* Leave the way we came, away from 花生, staying in the lower corridor. */
+      var outDir = shark.enterSign != null ? shark.enterSign : (shark.x >= player.x ? 1 : -1);
+      shark.x += outDir * 560 * dt;
+      shark.y += 10 * dt;
+      clampSharkClearOfPeanut();
+      if (shark.x < -200 || shark.x > cssW + 200 || shark.t > 1.4) {
+        shark.active = false;
+        shark.cool = 16;
+      }
+    }
+    if (window.__qaSasaOverlap == null) window.__qaSasaOverlap = 0;
+    if (sharkOverlapsPeanut()) window.__qaSasaOverlap += 1;
+  }
+  function drawSasaProtect() {
+    if (!((shark && shark.active) || (shark && shark.protectT > 0))) return;
+    var a = shark.active ? 1 : Math.max(0, Math.min(1, (shark.protectT || 0) / 0.45));
+    if (a <= 0) return;
+    var h = spriteH();
+    var cx = player.x, cy = player.y - h * 0.48;
+    var rx = h * 0.52, ry = h * 0.62;
+    var t = (typeof decorT !== "undefined" ? decorT : 0);
+    ctx.save();
+    ctx.globalAlpha = 0.42 * a;
+    ctx.fillStyle = "rgba(255, 160, 200, 0.22)";
+    ctx.strokeStyle = "rgba(126, 200, 255, 0.95)";
+    ctx.lineWidth = 3.2;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.globalAlpha = 0.95 * a;
+    ctx.font = "22px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    var i, ang;
+    for (i = 0; i < 3; i++) {
+      ang = t * 2.3 + i * (Math.PI * 2 / 3);
+      ctx.fillText("♡", cx + Math.cos(ang) * rx * 0.92, cy + Math.sin(ang) * ry * 0.72);
+    }
+    ctx.restore();
+  }
+  function drawShark() {
+    if (!shark.active) return;
+    clampSharkClearOfPeanut();
+    var img = shark.flip > 0 ? (sharkImgs.swim_right || sharkImgs.swim_left) : (sharkImgs.swim_left || sharkImgs.swim_right);
+    var h = sharkDrawSize().h;
+    if (!(img && img.naturalWidth)) {
+      /* fallback silhouette */
+      drawGroundShadow(shark.x, shark.y + h * 0.35, h * 0.7, h * 0.16, 0.3);
+      ctx.save();
+      ctx.translate(shark.x, shark.y);
+      ctx.fillStyle = "#5FA8A8";
+      ctx.beginPath();
+      ctx.ellipse(0, 0, h * 0.8, h * 0.28, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+      return;
+    }
+    var w = h * (img.naturalWidth / img.naturalHeight);
+    var bob = Math.sin((typeof decorT !== "undefined" ? decorT : 0) * 7) * 4;
+    drawGroundShadow(shark.x, Math.min(floorY() - 4, shark.y + h * 0.28 + bob), w * 0.38, w * 0.10, 0.32);
+    ctx.save();
+    ctx.translate(shark.x, shark.y + bob);
+    if (shark.phase === "bite") ctx.rotate(shark.flip * -0.08);
+    else ctx.rotate(shark.flip * -0.05 + Math.sin((typeof decorT !== "undefined" ? decorT : 0) * 5) * 0.04);
+    ctx.drawImage(img, -w / 2, -h / 2, w, h);
+    ctx.restore();
   }
   function maybeCallShark() {
     if (shark.active || shark.cool > 0) return;
@@ -7144,112 +7335,6 @@ function drawFig(c, x, y, rot, scale, cut) {
     shark._hits = 0;
     shark._scoreStreak = 0;
   }
-  function startShark() {
-    shark.active = true;
-    shark.phase = "in";
-    shark.t = 0;
-    shark.didHit = false;
-    shark.uses += 1;
-    var aim = sharkAim();
-    var fromLeft = aim.x >= player.x;
-    shark.flip = fromLeft ? 1 : -1; /* +1 means swimming right (use swim_right) */
-    shark.x = fromLeft ? -160 : cssW + 160;
-    /* Enter on 花生's high walking lane, not the bottom floor. */
-    shark.y = (typeof playerLaneY === "function") ? playerLaneY() : playerWalkY();
-    floater(cssW * 0.5, Math.max(playTop() + 36, playerWalkY() - 90), "莎莎哥哥來幫忙了！", "#7EC8FF", 28);
-    if (audio.growl) audio.growl();
-    if (audio.bonus) audio.bonus();
-  }
-  function updateShark(dt) {
-    if (state === "boss") shark._bossT = (shark._bossT || 0) + dt;
-    if (!shark.active) {
-      if (shark.cool > 0) shark.cool -= dt;
-      maybeCallShark();
-      return;
-    }
-    shark.t += dt;
-    var aim = sharkAim(), tx = aim.x, ty = aim.y;
-    if (shark.phase === "in") {
-      shark.x += (tx - shark.x) * Math.min(1, 3.2 * dt);
-      shark.y += (ty - shark.y) * Math.min(1, 3.2 * dt);
-      shark.y += Math.sin(decorT * 8) * 8 * dt * 20;
-      if (Math.hypot(shark.x - tx, shark.y - ty) < 54 || shark.t > 1.15) {
-        shark.phase = "bite";
-        shark.t = 0;
-      }
-    } else if (shark.phase === "bite") {
-      shark.x = lerp(shark.x, tx, 0.35);
-      shark.y = lerp(shark.y, ty, 0.35);
-      if (!shark.didHit && shark.t > 0.12) {
-        shark.didHit = true;
-        var mx = tx, my = ty, mn = aim.ref;
-        burst(mx, my, "#7EC8FF", 22, "star");
-        burst(mx, my, "#FFF", 12, "spark");
-        shake = 0.32;
-        if (audio.punch) audio.punch();
-        floater(mx, my - 28, "咬一口！", "#7EC8FF", 24);
-        if (state === "play") {
-          addThreat(-48);
-          monsterStun = Math.max(monsterStun, 1.4);
-          if (monster && monster.x) monster.x += (monster.x >= player.x ? 34 : -34);
-          if (mn && mn.state !== "dead") {
-            var dmgM = Math.max(12, Math.round((mn.maxHp || 20) * 0.45));
-            mn.hp -= dmgM;
-            mn.hurtT = 0.5;
-            mn.kbX = (mn.x >= player.x ? 1 : -1) * 420;
-            mn.kbY = -260;
-            mn.hitLock = 0.85;
-            floater(mn.x, mn.y - (mn.h || 80) * 0.7, "-" + dmgM, "#7EC8FF", 22);
-            if (mn.hp <= 0 && typeof defeatMinion === "function") defeatMinion(mn);
-            else if (typeof punchDropStolen === "function") punchDropStolen(mn);
-          }
-        } else if (state === "boss") {
-          var dmg = Math.max(18, Math.round(bossMax * 0.34));
-          bossHp -= dmg;
-          grab = Math.max(0, grab - 42);
-          bossHitT = 0.28;
-          floater(mx, my - 50, "-" + dmg, "#FFF", 20);
-          paintHud();
-          if (bossHp <= 0) winGame();
-        }
-      }
-      if (shark.t > 0.7) { shark.phase = "out"; shark.t = 0; }
-    } else {
-      shark.x += shark.flip * 560 * dt;
-      shark.y -= 40 * dt;
-      if (shark.x < -200 || shark.x > cssW + 200 || shark.t > 1.4) {
-        shark.active = false;
-        shark.cool = 16;
-      }
-    }
-  }
-  function drawShark() {
-    if (!shark.active) return;
-    var img = shark.flip > 0 ? (sharkImgs.swim_right || sharkImgs.swim_left) : (sharkImgs.swim_left || sharkImgs.swim_right);
-    var h = 92 * player.scale * 1.15;
-    if (!(img && img.naturalWidth)) {
-      /* fallback silhouette */
-      drawGroundShadow(shark.x, shark.y + h * 0.35, h * 0.7, h * 0.16, 0.3);
-      ctx.save();
-      ctx.translate(shark.x, shark.y);
-      ctx.fillStyle = "#5FA8A8";
-      ctx.beginPath();
-      ctx.ellipse(0, 0, h * 0.8, h * 0.28, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-      return;
-    }
-    var w = h * (img.naturalWidth / img.naturalHeight);
-    var bob = Math.sin(decorT * 7) * 4;
-    drawGroundShadow(shark.x, shark.y + h * 0.28 + bob, w * 0.38, w * 0.10, 0.32);
-    ctx.save();
-    ctx.translate(shark.x, shark.y + bob);
-    if (shark.phase === "bite") ctx.rotate(shark.flip * -0.12);
-    else ctx.rotate(shark.flip * -0.05 + Math.sin(decorT * 5) * 0.04);
-    ctx.drawImage(img, -w / 2, -h / 2, w, h);
-    ctx.restore();
-  }
-
   function drawFalling(it, t) {
     if (it.type === "bossBuff") { drawBossBuff(it, t); return; }
     if (it.type === "minionWep") { drawMinionWepItem(it, t); return; }
@@ -7382,7 +7467,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (typeof paintUltHud === "function") paintUltHud();
     justStaged = 0; transformT = 0; grab = 0; bossHp = 0; bossIntro = 0;
     monsterStun = 0; weaponCd = 0.8; playerBuffs = {}; bossBuffs = {}; if (typeof paintBuffHud === 'function') paintBuffHud();
-    shark.active = false; shark.uses = 0; shark.cool = 2; shark._bossT = 0; shark._hits = 0; shark._scoreStreak = 0; sasaHintT = 0;
+    shark.active = false; shark.uses = 0; shark.cool = 2; shark._bossT = 0; shark._hits = 0; shark._scoreStreak = 0; shark.protectT = 0; sasaHintT = 0;
     warnFlashT = 0; seenDodgeHint = {}; dodgeContactT = 0;
     bananasEaten = 0; telegraphsStarted = 0; paceCalmT = 0; lastTelegraphAt = -99;
     stealFX = []; stealHintT = 0; qaSteals = 0; qaStealBack = 0;
@@ -7928,6 +8013,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     drawStunStars(monster.x, monster.y, monster.sc || 1);
     drawShots();
     drawPlayer();
+    if (typeof drawSasaProtect === "function") drawSasaProtect();
     var dimA = (typeof ultDimAlpha === "function") ? ultDimAlpha() : 0;
     if (dimA > 0) {
       ctx.fillStyle = "rgba(6, 8, 28, " + dimA + ")";
@@ -8823,25 +8909,54 @@ function drawFig(c, x, y, rot, scale, cut) {
       paintHud();
       return window.__gameSnap();
     }
-    if (kind === "sasa-rescue") {
+    if (kind === "sasa-rescue" || kind === "sasa-approach" || kind === "sasa-hit" || kind === "sasa-protect") {
       prepPreview();
-      difficulty = "hell"; startGame();
+      difficulty = "medium"; startGame();
+      if (guide) { guide.on = 0; }
+      if (typeof hideGuideCard === "function") hideGuideCard();
+      if (typeof hideEnemyIntro === "function") hideEnemyIntro();
       score = 0; combo = 0;
       growth = 70; currentCostume = "cinderella"; collected.cinderella = 1;
       if (typeof snapBackground === "function") snapBackground();
-      minions = []; items = []; hazards = []; floaters = []; enemyQueue = [];
-      player.x = cssW * 0.62; placePlayer();
-      spawnMinion("B", "leopard");
+      minions = []; items = []; hazards = []; shots = []; floaters = []; stealFX = []; enemyQueue = []; nextEnemyT = 99;
+      player.x = cssW * 0.64; placePlayer();
+      spawnMinion("A", "monkey");
       var sm = minions[0];
-      sm.x = cssW * 0.36; sm.y = playerWalkY(); sm.state = "leap"; sm.t = 0.4;
-      sm._pose = "attack"; sm._poseT = 1; sm.face = 1; sm._rear = true;
-      if (typeof springToLane === "function") { springToLane(sm, 0.5, 1100); sm.y = playerLaneY() + sm.h * 0.2; sm.vy = 0; }
-      shark.uses = 0; shark.cool = 0; shark._hits = 0;
+      sm.x = cssW * 0.30; sm.y = floorY(); sm.state = "chase"; sm.t = 2; sm.face = 1;
+      sm._stolen = 2; sm.greed = 1; sm._stealCd = 9; sm.liveT = 0;
+      shark.uses = 0; shark.cool = 0; shark._hits = 0; shark.didHit = false;
       startShark();
-      shark.phase = "bite"; shark.t = 0.2; shark.didHit = false;
-      shark.x = sm.x + 18; shark.y = playerLaneY();
-      lockPreview();
-      paintHud();
+      if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+      var aimS = sharkAim();
+      if (kind === "sasa-approach") {
+        shark.phase = "in"; shark.t = 0.35; shark.didHit = false;
+        shark.x = cssW * 0.08; shark.y = sharkPreferredY(aimS);
+        shark.flip = 1; shark.enterSign = -1;
+        floaters = [{ x: cssW * 0.5, y: Math.max(playTop() + 48, playerWalkY() - 90), text: "莎莎哥哥來救你了！", color: "#7EC8FF", life: 8, size: 28 }];
+      } else if (kind === "sasa-hit" || kind === "sasa-rescue") {
+        shark.phase = "bite"; shark.t = 0.28; shark.didHit = true;
+        shark.x = sm.x + 10; shark.y = sharkPreferredY(aimS);
+        shark.flip = 1; shark.enterSign = -1;
+        sm.hurtT = 0.5;
+        floaters = [
+          { x: sm.x, y: sm.y - (sm.h || 80) * 0.85, text: "別欺負花生！", color: "#7EC8FF", life: 8, size: 24 },
+          { x: sm.x, y: sm.y - (sm.h || 80) * 1.05, text: "-18", color: "#7EC8FF", life: 8, size: 22 }
+        ];
+        burst(sm.x, sm.y - (sm.h || 80) * 0.5, "#7EC8FF", 16, "star");
+      } else {
+        /* protect: 花生 shielded, 莎莎 clearly below on the floor, not overlapping her */
+        shark.phase = "in"; shark.t = 0.2; shark.didHit = false;
+        shark.x = cssW * 0.22; shark.y = sharkPreferredY(aimS);
+        shark.flip = 1; shark.enterSign = -1;
+        shark.protectT = 8;
+        floaters = [{ x: cssW * 0.5, y: Math.max(playTop() + 48, playerWalkY() - 90), text: "莎莎哥哥來救你了！", color: "#7EC8FF", life: 8, size: 28 }];
+      }
+      shark.protectT = Math.max(shark.protectT || 0, 8);
+      clampSharkClearOfPeanut();
+      paintHud(); paintUltHud(); paintWeaponHud(); paintAtkBtn();
+      if (atkCallout) atkCallout.classList.remove("show");
+      previewFreeze = 1;
+      if (typeof renderWithDt === "function") renderWithDt(0);
       return window.__gameSnap();
     }
     if (kind === "hazard-lane") {
@@ -9570,61 +9685,95 @@ function drawFig(c, x, y, rot, scale, cut) {
   window.__qaSasa = function () {
     window.__skipTutorial = true;
     previewFreeze = 0;
+    window.__qaSasaOverlap = 0;
     var diffs = ["easy", "medium", "hard", "hell"];
-    var out = { diffs: {}, bossEasyOnly: {} };
-    var d, i, rec, mn, appeared, reached, bit, laneY;
+    var out = { diffs: {}, bossEasyOnly: {}, issues: [] };
+    var d, i, rec, mn, appeared, bit, laneY, feet;
     function tick(n) { for (var t = 0; t < n; t++) update(1 / 30); }
     for (d = 0; d < diffs.length; d++) {
       difficulty = diffs[d];
       startGame();
       growth = 70;
-      pointerDown = false; keys.left = keys.right = false;
+      pointerDown = false; keys.left = keys.right = false; fireHeld = 0;
       items = []; minions = []; hazards = []; shots = []; enemyQueue = []; nextEnemyT = 99;
       currentCostume = "cinderella"; collected.cinderella = 1;
-      player.x = cssW * 0.55; placePlayer();
-      shark.active = false; shark.uses = 0; shark.cool = 0; shark._hits = 0; shark._scoreStreak = 0; shark.didHit = false;
+      player.x = cssW * 0.62; placePlayer();
+      shark.active = false; shark.uses = 0; shark.cool = 0; shark._hits = 0; shark._scoreStreak = 0; shark.didHit = false; shark.protectT = 0;
       spawnMinion("B", "leopard");
       mn = minions[0];
-      mn.x = cssW * 0.35; mn.y = floorY(); mn.state = "chase"; mn.t = 2;
+      mn.x = cssW * 0.28; mn.y = floorY(); mn.state = "chase"; mn.t = 2; mn.kbY = 0;
       rec = { maxUses: sharkMaxUses(), trigger: "hits" };
-      /* Simulate being in trouble via contact hits (the reliable in-run path). */
       var need = (diffs[d] === "hell" || diffs[d] === "hard") ? 3 : 2;
+      rec.expectUses = rec.maxUses;
+      rec.expectHitsToCall = need;
       playerIFrameT = 0; hitStopT = 0;
+      var score0 = score, hurt0 = hurtT, kb0 = playerKbX, flash0 = hitFlashT, shake0 = shake, hits0 = qaHitN || 0;
       for (i = 0; i < need; i++) {
         playerIFrameT = 0;
         hitPlayerFromEnemy(mn.x, mn.y, false);
         tick(2);
       }
+      /* Clear the contact-hit feel so we can see whether 莎莎 herself hurts 花生. */
+      hurtT = 0; playerKbX = 0; hitFlashT = 0; shake = 0; playerIFrameT = 0;
+      score0 = score; hits0 = qaHitN || 0;
       maybeCallShark();
       appeared = !!shark.active;
-      rec.popupOk = floaters.some(function (f) { return f && /莎莎哥哥來幫忙了/.test(f.text || ""); });
+      rec.popupOk = floaters.some(function (f) { return f && /莎莎哥哥來救你了/.test(f.text || ""); });
       if (!appeared) {
-        /* fallback: high threat should also call her */
         threat = 90; shark.cool = 0;
         maybeCallShark();
         appeared = !!shark.active;
         rec.trigger = "threat-fallback";
       }
       laneY = playerLaneY();
+      feet = playerWalkY();
       rec.enterY = +shark.y.toFixed(1);
       rec.laneY = +laneY.toFixed(1);
-      rec.onHighLane = Math.abs(shark.y - laneY) <= 80 || shark.y < playerWalkY() + 30;
-      rec.notOnFloor = shark.y < floorY() - 80;
-      var hp0 = mn.hp, x0 = mn.x;
-      for (i = 0; i < 60 && shark.active; i++) update(1 / 30);
+      rec.feet = +feet.toFixed(1);
+      rec.belowLane = shark.y - sharkDrawSize().h * 0.5 >= feet + 8;
+      rec.notOnPlayerLane = Math.abs(shark.y - laneY) > 50;
+      var hp0 = mn.hp, x0 = mn.x, overlap0 = window.__qaSasaOverlap || 0;
+      var minSharkTop = 9e9, maxOverlap = 0, sawProtect = 0, sawEnemyFloater = 0, sawBiteOnPlayer = 0;
+      for (i = 0; i < 90 && (shark.active || i < 4); i++) {
+        update(1 / 30);
+        if (typeof drawSasaProtect === "function") sawProtect = 1;
+        if (shark.active) {
+          var top = shark.y - sharkDrawSize().h * 0.5;
+          if (top < minSharkTop) minSharkTop = top;
+          if (sharkOverlapsPeanut()) maxOverlap += 1;
+        }
+        if (floaters.some(function (f) { return f && /別欺負花生/.test(f.text || ""); })) sawEnemyFloater = 1;
+        if (floaters.some(function (f) { return f && /咬一口/.test(f.text || ""); })) sawBiteOnPlayer = 1;
+      }
       mn = minions[0] || mn;
-      reached = shark.didHit || (shark.phase === "bite") || (Math.hypot(shark.x - (mn.x || 0), shark.y - playerLaneY()) < 80);
       bit = !!(shark.didHit && (mn.hp < hp0 || mn.hurtT > 0 || mn.state === "dead" || Math.abs((mn.x || 0) - x0) > 8));
       rec.appeared = appeared;
-      rec.reached = !!reached;
       rec.bitMinion = !!bit;
       rec.didHit = !!shark.didHit;
       rec.uses = shark.uses;
-      rec.popupOk = rec.popupOk || floaters.some(function (f) { return f && /莎莎哥哥來幫忙了/.test(f.text || ""); });
-      rec.pass = !!(rec.appeared && rec.reached && rec.bitMinion && rec.notOnFloor && rec.uses >= 1 && rec.uses <= rec.maxUses);
+      rec.overlapFrames = maxOverlap + Math.max(0, (window.__qaSasaOverlap || 0) - overlap0);
+      rec.minSharkTop = +minSharkTop.toFixed(1);
+      rec.playerHurtBySasa = !!(hurtT > 0 || Math.abs(playerKbX) > 1 || (qaHitN || 0) > hits0);
+      rec.shakeOrFlash = !!(hitFlashT > 0);
+      rec.sawProtect = !!shark.protectT || sawProtect;
+      rec.sawEnemyFloater = sawEnemyFloater;
+      rec.sawOldBiteLine = sawBiteOnPlayer;
+      rec.popupOk = rec.popupOk || floaters.some(function (f) { return f && /莎莎哥哥來救你了/.test(f.text || ""); });
+      rec.maxUsesOk = rec.uses >= 1 && rec.uses <= rec.maxUses;
+      rec.issues = [];
+      if (!rec.appeared) rec.issues.push("did-not-appear");
+      if (!rec.bitMinion) rec.issues.push("did-not-hit-minion");
+      if (!rec.belowLane) rec.issues.push("not-below-lane: y=" + rec.enterY);
+      if (rec.overlapFrames > 0) rec.issues.push("overlapped-peanut:" + rec.overlapFrames);
+      if (rec.playerHurtBySasa) rec.issues.push("hurt-peanut");
+      if (rec.shakeOrFlash) rec.issues.push("flash-on-peanut");
+      if (!rec.popupOk) rec.issues.push("missing-popup");
+      if (rec.sawOldBiteLine) rec.issues.push("old-bite-line");
+      if (!rec.maxUsesOk) rec.issues.push("uses:" + rec.uses + "/" + rec.maxUses);
+      rec.pass = rec.issues.length === 0;
       out.diffs[diffs[d]] = rec;
     }
-    /* Boss: medium/hard/hell must NOT call 莎莎; easy may. */
+    /* Boss: medium/hard/hell must NOT call 莎莎; easy may. Uses: easy2 / medium2 / hard2 / hell1. */
     ["medium", "hard", "hell"].forEach(function (dif) {
       difficulty = dif;
       startGame();
@@ -9639,11 +9788,34 @@ function drawFig(c, x, y, rot, scale, cut) {
     startGame();
     growth = 88;
     if (typeof startBoss === "function") startBoss();
-    bossIntro = 0; grab = 80; shark.uses = 0; shark.cool = 0; shark.active = false; shark._bossT = 12;
+    bossIntro = 0; grab = 80; shark.uses = 0; shark.cool = 0; shark.active = false; shark._bossT = 12; shark.didHit = false;
+    player.x = cssW * 0.28; placePlayer();
     maybeCallShark();
-    out.bossEasyOnly.easy = { called: !!shark.active || shark.uses > 0, ok: true };
+    var bossRec = { called: !!shark.active || shark.uses > 0, ok: true, overlap: 0, hurt: false };
+    grab = 0; playerIFrameT = 2; hurtT = 0; playerKbX = 0; hitFlashT = 0; shake = 0;
+    var bHits0 = qaHitN || 0;
+    for (i = 0; i < 90 && (shark.active || i < 4); i++) {
+      playerIFrameT = 2; grab = 0;
+      update(1 / 30);
+      if (sharkOverlapsPeanut()) bossRec.overlap += 1;
+    }
+    bossRec.didHit = !!shark.didHit;
+    bossRec.hurt = !!((qaHitN || 0) > bHits0 || Math.abs(playerKbX) > 1);
+    bossRec.uses = shark.uses;
+    if (bossRec.overlap > 0 || bossRec.hurt) bossRec.ok = false;
+    out.bossEasyOnly.easy = bossRec;
+    out.uses = { easy: 2, medium: 2, hard: 2, hell: 1 };
     out.pass = Object.keys(out.diffs).every(function (k) { return out.diffs[k].pass; }) &&
-      out.bossEasyOnly.medium.ok && out.bossEasyOnly.hard.ok && out.bossEasyOnly.hell.ok;
+      out.bossEasyOnly.medium.ok && out.bossEasyOnly.hard.ok && out.bossEasyOnly.hell.ok && out.bossEasyOnly.easy.ok;
+    if (!out.pass) {
+      out.issues = [];
+      Object.keys(out.diffs).forEach(function (k) {
+        if (!out.diffs[k].pass) out.issues.push(k + ":" + (out.diffs[k].issues || []).join(","));
+      });
+      ["easy", "medium", "hard", "hell"].forEach(function (k) {
+        if (out.bossEasyOnly[k] && !out.bossEasyOnly[k].ok) out.issues.push("boss-" + k);
+      });
+    }
     return out;
   };
 
