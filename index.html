@@ -2518,6 +2518,7 @@ function drawFig(c, x, y, rot, scale, cut) {
   var paceCalmT = 0;
   var lastTelegraphAt = -99;
   var lastAttackGap = 4;
+  var pendingBossT = 0;
 
 
   function paintMute() {
@@ -3721,39 +3722,77 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
     return a;
   }
+  function refillEnemyQueue() {
+    var A = (MINION_TIER_IDS && MINION_TIER_IDS.A) || ["monkey", "fruit_fly", "snake"];
+    var B = (MINION_TIER_IDS && MINION_TIER_IDS.B) || ["honey_badger", "leopard", "crocodile"];
+    enemyQueue = (enemyQueue || []).concat(shuffleIds(A), shuffleIds(B));
+  }
+  function minionCanSpawnNow(id, st) {
+    var def = MINION_KINDS[id];
+    if (!def) return false;
+    /* B-tier waits for 大花生 (stage 2). Never stall the field: take an A instead. */
+    if (def.tier === "B" && st < 2) return false;
+    return true;
+  }
+  function takeNextMinionId(st) {
+    var i, id, A, extra;
+    if (!enemyQueue) enemyQueue = [];
+    if (!enemyQueue.length) refillEnemyQueue();
+    for (i = 0; i < enemyQueue.length; i++) {
+      if (minionCanSpawnNow(enemyQueue[i], st)) {
+        id = enemyQueue[i];
+        enemyQueue.splice(i, 1);
+        return id;
+      }
+    }
+    /* Queue is only B and the player is not big enough yet — cycle A species again. */
+    A = (MINION_TIER_IDS && MINION_TIER_IDS.A) || ["monkey", "fruit_fly", "snake"];
+    extra = shuffleIds(A);
+    enemyQueue = extra.concat(enemyQueue);
+    return enemyQueue.shift();
+  }
   function buildEnemyQueue() {
-    enemyQueue = shuffleIds((MINION_TIER_IDS && MINION_TIER_IDS.A) || ["monkey", "fruit_fly", "snake"])
-      .concat(shuffleIds((MINION_TIER_IDS && MINION_TIER_IDS.B) || ["honey_badger", "leopard", "crocodile"]));
+    enemyQueue = [];
+    refillEnemyQueue();
     nextEnemyT = difficulty === "easy" ? 1.5 : difficulty === "hell" ? 0.65 : 1.05;
+    pendingBossT = 0;
     window.__seqLog = [];
   }
   function tickEnemySequence(dt) {
     if (state !== "play") return;
     if (guide && guide.on) return;
-    var alive = 0, i, st = stageIdx();
-    for (i = 0; i < minions.length; i++) if (minions[i].state !== "dead") alive++;
-    if (alive > 0) {
-      if (st >= 3 && !enemyQueue.length) {
+    var i, mn, st = stageIdx(), alive = 0, leaving = 0, dying = 0, id, def;
+    for (i = 0; i < minions.length; i++) {
+      mn = minions[i];
+      if (!mn || mn.state === "dead") { dying++; continue; }
+      if (mn.state === "leave") { leaving++; continue; }
+      alive++;
+    }
+    /* 超級花生: don't refill the queue. Shoo the current minion off, then start the boss promptly. */
+    if (st >= 3) {
+      if (alive > 0) {
         for (i = 0; i < minions.length; i++) {
           if (minions[i] && minions[i].state !== "dead" && minions[i].state !== "leave") minions[i].state = "leave";
         }
+        pendingBossT = 0;
+        return;
       }
+      if (leaving > 0 || dying > 0) { pendingBossT = 0; return; }
+      pendingBossT = (pendingBossT || 0) + dt;
+      if (pendingBossT >= 0.85) startBoss();
       return;
     }
-    if (minions.length > 0) return;
+    pendingBossT = 0;
+    /* One active minion at a time. A leaver/corpse does not block the next entrance. */
+    if (alive > 0) return;
     if (nextEnemyT > 0) { nextEnemyT -= dt; return; }
-    if (enemyQueue.length) {
-      var id = enemyQueue[0];
-      var def = MINION_KINDS[id];
-      if (def && def.tier === "B" && st < 2) return;
-      enemyQueue.shift();
-      spawnMinion(def.tier, id);
-      if (window.__seqLog) window.__seqLog.push({ t: +timeAlive.toFixed(2), id: id, tier: def.tier, growth: growth, stage: st });
-      nextEnemyT = difficulty === "hell" ? 0.4 : difficulty === "hard" ? 0.65 : 1.0;
-      floater(cssW * 0.5, cssH * 0.30, def.name + "出現了！", "#FFE36A", 20);
-      return;
-    }
-    if (st >= 3) startBoss();
+    id = takeNextMinionId(st);
+    def = MINION_KINDS[id];
+    if (!def) return;
+    spawnMinion(def.tier, id);
+    if (window.__seqLog) window.__seqLog.push({ t: +timeAlive.toFixed(2), id: id, tier: def.tier, growth: growth, stage: st });
+    nextEnemyT = difficulty === "hell" ? 0.35 : difficulty === "hard" ? 0.45 : difficulty === "medium" ? 0.55 : 0.65;
+    floater(cssW * 0.5, cssH * 0.30, def.name + "出現了！", "#FFE36A", 20);
   }
   function clampEntityX(x, half) {
     var m = Math.max(28, half || 32);
@@ -3780,7 +3819,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
     return best;
   }
-  /* GUIDE_V3 */ /* GUIDE_V3_QA2 */ /* GUIDE_V3_DROP */ /* GUIDE_V3_FIX2 */ /* GUIDE_V3_LANE */ /* GUIDE_V3_SASA */ /* GUIDE_V3_TEL */ /* GUIDE_V3_LOCK */ /* GUIDE_V3_PACE */ /* GUIDE_V3_FUN */ /* GUIDE_V3_BUFF */ /* GUIDE_V3_STEAL */ /* GUIDE_V3_SASA2 */
+  /* GUIDE_V3 */ /* GUIDE_V3_QA2 */ /* GUIDE_V3_DROP */ /* GUIDE_V3_FIX2 */ /* GUIDE_V3_LANE */ /* GUIDE_V3_SASA */ /* GUIDE_V3_TEL */ /* GUIDE_V3_LOCK */ /* GUIDE_V3_PACE */ /* GUIDE_V3_FUN */ /* GUIDE_V3_BUFF */ /* GUIDE_V3_STEAL */ /* GUIDE_V3_SASA2 */ /* GUIDE_V3_QUEUE */
   var TUTORIAL_KEY = "huashengBananaV3TutorialDone";
   var guide = { on: 0, step: 0, force: 0, moved: 0, ate: 0, startX: 0, t: 0, dodged: 0, hit: 0, picked: 0, disrupt: 0, bossDodge: 0 };
   var seenIntro = {};
@@ -9682,7 +9721,85 @@ function drawFig(c, x, y, rot, scale, cut) {
     return out;
   };
 
+
+  window.__qaMinionGaps = function (seconds, diff, mode) {
+    seconds = seconds || 160;
+    diff = diff || "easy";
+    mode = mode || "fight"; /* fight = catch + attack when allowed; eat = catch only */
+    window.__skipTutorial = true;
+    previewFreeze = 0;
+    difficulty = diff;
+    startGame();
+    if (guide) { guide.on = 0; guide.step = 0; }
+    if (typeof hideGuideCard === "function") hideGuideCard();
+    growth = 0; score = 0;
+    pointerDown = false; keys.left = keys.right = false; fireHeld = 0;
+    player.x = cssW * 0.5; placePlayer();
+    var step = 1 / 30, t, i, it, nearest, bestY, visible, gap = 0, gaps = [], maxGap = 0, emptyT = 0;
+    var lastVisible = 0, started = false, reachedBoss = 0, aliveN = 0, doubleAlive = 0, seq = [];
+    var samples = [], inMinionPhase = true;
+    function isVisible(mn) {
+      if (!mn || mn.state === "dead") return false;
+      return mn.x > -36 && mn.x < cssW + 36;
+    }
+    for (t = 0; t < seconds; t += step) {
+      nearest = null; bestY = -1;
+      for (i = 0; i < items.length; i++) {
+        it = items[i];
+        if (!it || (it.type !== "banana" && it.type !== "golden" && it.type !== "fig")) continue;
+        if (it.y > player.y - 8) continue;
+        if (it.y > bestY) { bestY = it.y; nearest = it; }
+      }
+      if (nearest) { targetX = nearest.x; pointerDown = true; }
+      else { pointerDown = false; targetX = player.x; }
+      fireHeld = 0;
+      if (mode === "fight" && typeof tryFire === "function") {
+        for (i = 0; i < minions.length; i++) {
+          if (minions[i] && minions[i].state !== "dead" && minions[i].state !== "leave" && typeof canFightMinion === "function" && canFightMinion(minions[i])) {
+            player.x = minions[i].x;
+            tryFire(true);
+            break;
+          }
+        }
+      }
+      update(step);
+      if (state === "boss" || state === "win") {
+        if (gap > 0) { gaps.push(+gap.toFixed(2)); if (gap > maxGap) maxGap = gap; gap = 0; }
+        reachedBoss = 1;
+        break;
+      }
+      visible = 0; aliveN = 0;
+      for (i = 0; i < minions.length; i++) {
+        if (isVisible(minions[i])) visible++;
+        if (minions[i] && minions[i].state !== "dead" && minions[i].state !== "leave") aliveN++;
+      }
+      if (aliveN > 1) doubleAlive++;
+      if (visible > 0) {
+        started = true;
+        if (gap > 0.0001) { gaps.push(+gap.toFixed(2)); if (gap > maxGap) maxGap = gap; }
+        gap = 0;
+        lastVisible = t;
+      } else if (started) {
+        gap += step;
+        emptyT += step;
+      }
+    }
+    if (gap > 0.0001) { gaps.push(+gap.toFixed(2)); if (gap > maxGap) maxGap = gap; }
+    gaps.sort(function (a, b) { return b - a; });
+    var issues = [];
+    if (doubleAlive > 0) issues.push("two-alive:" + doubleAlive);
+    return {
+      diff: diff, mode: mode, seconds: +t.toFixed(2), growth: growth, stage: stageIdx(),
+      reachedBoss: reachedBoss, state: state, maxGap: +maxGap.toFixed(2),
+      emptyT: +emptyT.toFixed(2), gaps: gaps.slice(0, 8),
+      queueLeft: (typeof enemyQueue !== "undefined" && enemyQueue) ? enemyQueue.length : null,
+      seq: (window.__seqLog || []).slice(),
+      doubleAlive: doubleAlive, issues: issues,
+      feet: +player.y.toFixed(1), walkY: +playerWalkY().toFixed(1)
+    };
+  };
   window.__qaSasa = function () {
+
     window.__skipTutorial = true;
     previewFreeze = 0;
     window.__qaSasaOverlap = 0;
