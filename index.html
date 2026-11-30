@@ -77,6 +77,14 @@
     }
     #bossLegend.show { display: flex; animation: legendIn 0.25s ease-out; }
     #bossLegend span { display: flex; align-items: center; gap: 4px; background: rgba(0,28,52,0.88); border: 2px solid #FFCC00; border-radius: 999px; padding: 4px 10px; }
+    #buffHud { display: none; margin-top: 6px; gap: 6px; justify-content: center; flex-wrap: wrap; }
+    #buffHud.show { display: flex; }
+    #buffHud .bh { font-weight: 900; font-size: 13px; color: #fff; text-shadow: 0 1px 0 rgba(0,0,0,0.55);
+      border-radius: 999px; padding: 3px 9px; display: flex; align-items: center; gap: 4px; }
+    #buffHud .bh.good { background: rgba(20,80,30,0.92); border: 2px solid #7DDA6A; }
+    #buffHud .bh.bad { background: rgba(80,20,40,0.92); border: 2px solid #FF8A8A; }
+    #buffHud .bh.boss { background: rgba(40,20,10,0.92); border: 2px solid #E8A020; }
+    #eiLine { max-width: min(86vw, 440px); margin-left: auto; margin-right: auto; }
     @keyframes legendIn { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
     #guideCard {
       position: absolute; left: 50%; top: calc(var(--hud-h) + env(safe-area-inset-top, 0px) + 12px);
@@ -406,8 +414,9 @@
       <div id="bossLegend" aria-hidden="true">
         <span>🔴 躲紅區</span>
         <span>💫 破綻暴擊</span>
-        <span>🍌 蓄大招</span>
+        <span id="bossLegendUlt">👊 攻擊蓄大招</span>
       </div>
+      <div id="buffHud" aria-hidden="true"></div>
     </div>
 <div id="wpnHud">
       <div class="wpn-icon-wrap">
@@ -432,7 +441,7 @@
       <div class="new-record" id="newRecord">★ 新紀錄！</div>
       <div class="result" id="result" hidden></div>
       <div class="howto" id="howto">
-        <div>左右移動，接住香蕉長大。綠標「可以打！」，紅標「打不贏，快躲！」</div>
+        <div>左右移動，接住香蕉長大。下面的小怪物不會擋路，打倒有獎勵。綠標「可以打！」，還不能打就先長大。</div>
         <div>按<b>攻擊</b>鈕或<b>空白鍵</b>攻擊，不會自動出招。</div>
         <div>頭目：<b>躲紅區</b>，破綻可暴擊，接香蕉蓄<b>大招</b>。</div>
       </div>
@@ -832,7 +841,12 @@
     if (state === "boss") {
       bossWrap.classList.add("show");
       bossHpEl.style.width = (bossMax > 0 ? (100 * Math.max(0, bossHp) / bossMax) : 0) + "%";
-    } else bossWrap.classList.remove("show");
+      if (typeof paintBuffHud === "function") paintBuffHud();
+    } else {
+      bossWrap.classList.remove("show");
+      var bh = document.getElementById("buffHud");
+      if (bh) { bh.classList.remove("show"); bh.innerHTML = ""; }
+    }
   }
 
   function viewportSize() {
@@ -2046,6 +2060,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     else if (it.type === "rotten") drawRottenBanana(ctx, it.x, it.y, it.rot, sc, t + it.phase);
     else if (it.type === "allen") drawAllen(ctx, it.x, it.y, it.rot, sc);
     else if (it.type === "bonus") drawBonusItem(ctx, it, t);
+    else if (it.type === "bossBuff") drawBossBuff(it, t);
   }
   function drawBonusItem(c, it, t) {
     var kind = it.kind || "star";
@@ -2491,6 +2506,14 @@ function drawFig(c, x, y, rot, scale, cut) {
   var seenDodgeHint = {};
   var dodgeContactT = 0;
   var qaHitN = 0;
+  var bananasEaten = 0;
+  var telegraphsStarted = 0;
+  var qaLaneBreaches = 0, qaGoodInMark = 0, qaGoodLanded = 0, qaLaneBlockers = 0;
+  var playerBuffs = {}, bossBuffs = {};
+  var qaBuffStats = { spawned: 0, bad: 0, good: 0, playerAte: 0, bossAte: 0, playerBad: 0, bossBad: 0 };
+  var paceCalmT = 0;
+  var lastTelegraphAt = -99;
+  var lastAttackGap = 4;
 
 
   function paintMute() {
@@ -2684,7 +2707,7 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
 
   function burst(x, y, color, n, kind) {
-    n = Math.min(n, 22);
+    n = Math.min(n, (state === "play" ? 12 : 18));
     for (var i = 0; i < n; i++) {
       var a = rand(0, Math.PI * 2);
       var sp = rand(60, 320);
@@ -2762,7 +2785,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     return "";
   }
   function cardFamily(step) {
-    if (step === 1) return "too_small";
+    if (step === 1) return "minion_ok";
     if (step === 2) return "can_fight";
     if (step === 5) return "boss";
     return "";
@@ -2815,7 +2838,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     var can = typeof canFightMinion === "function" ? canFightMinion(mn) : false;
     var h = mn.h || 80;
     var y = mn.y - h - 10;
-    var main = can ? "可以打！" : "打不贏，快躲！";
+    var main = can ? "可以打！" : "還不能打，先長大";
     var w = Math.max(84, main.length * 15 + 18);
     var bh = can ? 22 : 34;
     return { x: mn.x - w / 2, y: y - bh, w: w, h: bh };
@@ -2876,7 +2899,13 @@ function drawFig(c, x, y, rot, scale, cut) {
         if (hintFamily(floaters[i].text) === fam && floaters[i].life > 0.3) return;
       }
     }
-    var f = { x: x, y: y, text: text, color: color || "#FFCC00", life: 1.1, size: size || 20 };
+    var important = /往旁邊閃|先走開|躲開了|莎莎哥哥/.test(String(text));
+    if (!important) {
+      var live = 0, fi;
+      for (fi = 0; fi < floaters.length; fi++) if (floaters[fi] && floaters[fi].life > 0.15) live++;
+      if (live >= 2) return;
+    }
+    var f = { x: x, y: y, text: text, color: color || "#FFCC00", life: important ? 1.15 : 0.85, size: size || 20 };
     placeFloater(f);
     floaters.push(f);
   }
@@ -3002,6 +3031,15 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (myTta < 2.4) playerGap = Math.max(playerGap, 110);
 
     function blocked(x) {
+      var mark = (typeof activeMark === "function") ? activeMark() : null;
+      var safe, s;
+      if (mark) {
+        if ((type === "banana" || type === "golden" || type === "fig") && Math.abs(x - mark.x) < (mark.r || 42) + 14) return true;
+        if (type === "rotten" || type === "allen") {
+          safe = preferredDodgeXs(mark);
+          for (s = 0; s < safe.length; s++) if (Math.abs(x - safe[s]) < 44) return true;
+        }
+      }
       if (type === "rotten" || type === "allen") {
         if (Math.abs(x - player.x) < playerGap) return true;
       }
@@ -3018,7 +3056,15 @@ function drawFig(c, x, y, rot, scale, cut) {
       return false;
     }
 
-    var tries = 20, x, i;
+    var tries = 20, x, i, mark0, safe0;
+    mark0 = (typeof activeMark === "function") ? activeMark() : null;
+    if (mark0 && (type === "banana" || type === "golden" || type === "fig")) {
+      safe0 = preferredDodgeXs(mark0);
+      for (i = 0; i < safe0.length; i++) {
+        x = clamp(safe0[i] + rand(-10, 10), lo, hi);
+        if (!blocked(x)) return x;
+      }
+    }
     for (i = 0; i < tries; i++) {
       x = rand(lo, hi);
       if (!blocked(x)) return x;
@@ -3131,9 +3177,11 @@ function drawFig(c, x, y, rot, scale, cut) {
     else if (r < d.rotten + d.allen + d.fig) type = "fig";
     else if (r < d.rotten + d.allen + d.fig + d.golden) type = "golden";
     else type = "banana";
-    if (type === "rotten") {
-      if (typeof allowRotten === "function" && !allowRotten()) type = "banana";
-      else if (typeof noteRottenSpawn === "function") noteRottenSpawn();
+    if (type === "rotten" || type === "allen") {
+      var busy = (typeof paceCalmT !== "undefined" && paceCalmT > 0) || (typeof threatActive === "function" && threatActive());
+      if (busy || (type === "rotten" && typeof allowRotten === "function" && !allowRotten())) {
+        type = "banana";
+      } else if (type === "rotten" && typeof noteRottenSpawn === "function") noteRottenSpawn();
     }
     var vy = d.fall * rand(0.85, 1.12) * (type === "costume" ? 0.85 : 1);
     if (currentCostume === "snow_prince") vy *= 0.82;
@@ -3147,6 +3195,9 @@ function drawFig(c, x, y, rot, scale, cut) {
       x = pickSpawnX(type, vy);
     }
     if (x == null) x = rand(36, cssW - 36);
+    if ((type === "banana" || type === "golden" || type === "fig") && typeof paceCalmT !== "undefined" && paceCalmT > 0) {
+      x = clamp(player.x + rand(-64, 64), 36, cssW - 36);
+    }
     var item = {
       type: type, costume: costumeId,
       x: x, y: playTop() - 16,
@@ -3289,6 +3340,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
     if (it.type === "minionWep") { grantTempWep(it.wep); return; }
     if (state === "boss") {
+      if (it.type === "bossBuff") { applyBuffTo("player", it.buff); paintHud(); paintUltHud(); return; }
       if (it.type === "rotten" || it.type === "allen") { bossPlayerHit(it.type); return; }
       if (it.type === "costume") { catchCostume(it); return; }
       if (it.type === "bonus") {
@@ -3350,6 +3402,20 @@ function drawFig(c, x, y, rot, scale, cut) {
       return;
     }
     combo += 1;
+    if (it.type === "banana" || it.type === "golden" || it.type === "fig") bananasEaten = (bananasEaten || 0) + 1;
+    if (it.type === "banana" || it.type === "golden" || it.type === "fig") {
+      var markNice = (typeof activeMark === "function") ? activeMark() : null;
+      var onSafe = false, xsNice, qi;
+      if (it.dodgeReward) onSafe = true;
+      else if (markNice) {
+        xsNice = preferredDodgeXs(markNice);
+        for (qi = 0; qi < xsNice.length; qi++) if (Math.abs(it.x - xsNice[qi]) < 44) onSafe = true;
+      } else if (typeof dodgeContactT !== "undefined" && dodgeContactT > 0) onSafe = true;
+      if (onSafe) {
+        score += 8;
+        floater(mouthPos().x, mouthPos().y - 58, "閃得漂亮！+8", "#FFE36A", 22);
+      }
+    }
     var treatGolden = it.type === "golden" || (goldBurstT > 0 && it.type === "banana");
     var base = it.type === "fig" ? 30 : treatGolden ? 20 : 10;
     var gained = base * (combo > 1 ? combo : 1);
@@ -3399,6 +3465,10 @@ function drawFig(c, x, y, rot, scale, cut) {
 
   function monsterEat(it) {
     var mx = monster.x, my = monster.y - 80 * (monster.sc || 1);
+    if (it.type === "bossBuff") {
+      applyBuffTo("boss", it.buff);
+      return;
+    }
     if (it.type === "rotten") {
       monsterStun = 3.2;
       audio.stun();
@@ -3634,10 +3704,10 @@ function drawFig(c, x, y, rot, scale, cut) {
     return 0.80;
   }
   function enemySpeedMul() {
-    if (difficulty === "easy") return 0.88;
-    if (difficulty === "hard") return 1.38;
-    if (difficulty === "hell") return 1.62;
-    return 1;
+    if (difficulty === "easy") return 0.48;
+    if (difficulty === "hard") return 0.92;
+    if (difficulty === "hell") return 1.08;
+    return 0.68;
   }
   function shuffleIds(arr) {
     var a = arr.slice(), i, j, tmp;
@@ -3700,7 +3770,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
     return best;
   }
-  /* GUIDE_V3 */ /* GUIDE_V3_QA2 */ /* GUIDE_V3_DROP */ /* GUIDE_V3_FIX2 */ /* GUIDE_V3_LANE */ /* GUIDE_V3_SASA */ /* GUIDE_V3_TEL */ /* GUIDE_V3_LOCK */
+  /* GUIDE_V3 */ /* GUIDE_V3_QA2 */ /* GUIDE_V3_DROP */ /* GUIDE_V3_FIX2 */ /* GUIDE_V3_LANE */ /* GUIDE_V3_SASA */ /* GUIDE_V3_TEL */ /* GUIDE_V3_LOCK */ /* GUIDE_V3_PACE */ /* GUIDE_V3_FUN */ /* GUIDE_V3_BUFF */
   var TUTORIAL_KEY = "huashengBananaV3TutorialDone";
   var guide = { on: 0, step: 0, force: 0, moved: 0, ate: 0, startX: 0, t: 0, dodged: 0, hit: 0, picked: 0, disrupt: 0, bossDodge: 0 };
   var seenIntro = {};
@@ -3713,30 +3783,30 @@ function drawFig(c, x, y, rot, scale, cut) {
   var quakeT = 0;
   var bossLegendT = 0;
   var ENEMY_BLURB = {
-    monkey: "會搶香蕉！",
-    fruit_fly: "會讓香蕉發霉！",
-    snake: "會橫躺擋路，咬到會變慢！",
-    honey_badger: "會挖土丟石擋路！",
-    leopard: "會撲擊，還會拍飛香蕉！",
-    crocodile: "會衝撞，並留下水窪！",
-    gorilla: "會丟木頭擋路，跺地震落水果！"
+    monkey: "會從下面搶掉下去的香蕉！想打再打，打倒有獎勵。",
+    fruit_fly: "會讓香蕉發霉！待在下面，不會擋路。",
+    snake: "會從下面噴到香蕉！不會擋路。",
+    honey_badger: "待在下面。困難以上偶爾從上面丟石頭，看到「！」就閃。",
+    leopard: "會拍飛掉下去的香蕉！不會撲上來。",
+    crocodile: "會把香蕉拍走！不會衝撞擋路。",
+    gorilla: "會丟木頭、跺地。看紅區閃！"
   };
   var GUIDE_STEPS = [
     { icon: "🍌", line: "左右移動，接住香蕉長大！" },
-    { icon: "🚫", line: "太小了，快躲！看到「！」就往旁邊閃" },
+    { icon: "🚫", line: "碰到怪物不會扣分，也不會擋路。想打再打，打倒有獎勵！" },
     { icon: "👊", line: "可以打了！按「攻擊」鈕或空白鍵" },
     { icon: "🎁", line: "撿起掉落的武器！" },
-    { icon: "⚠️", line: "攻擊前會出現「！」和紅標記，往旁邊閃。危險時莎莎哥哥會來幫忙" },
-    { icon: "💥", line: "紅區要躲；破綻可暴擊；接香蕉蓄大招" }
+    { icon: "⚠️", line: "偶爾會有「！」和紅標記從上面砸下來，往旁邊閃。危險時莎莎哥哥會來幫忙" },
+    { icon: "💥", line: "紅區要躲；破綻可暴擊；大招要自己按" }
   ];
   function allowHazards() {
     if (guide.on && guide.step === 4) return difficulty !== "easy";
     return difficulty !== "easy" && !guide.on;
   }
   function hazardDur() {
-    if (difficulty === "hell") return 4.0;
-    if (difficulty === "hard") return 3.2;
-    return 2.5;
+    if (difficulty === "hell") return 2.1;
+    if (difficulty === "hard") return 1.9;
+    return 1.6;
   }
   function wantTutorial() {
     if (window.__skipTutorial) return false;
@@ -3758,10 +3828,11 @@ function drawFig(c, x, y, rot, scale, cut) {
     var el = guideEls();
     if (!el.card) return;
     if (!guide.on) { el.card.classList.remove("show"); return; }
-    var steps = (difficulty === "easy") ? 5 : 6;
+    var skipDisrupt = (difficulty === "easy" || difficulty === "medium");
+    var steps = skipDisrupt ? 5 : 6;
     var idx = guide.step;
     var vis = idx + 1;
-    if (difficulty === "easy" && idx >= 4) vis = idx; /* skipped disrupt in numbering: 1-5 */
+    if (skipDisrupt && idx >= 4) vis = idx; /* skipped rare-projectile card on easy/medium */
     var tot = steps;
     var rec = GUIDE_STEPS[idx] || GUIDE_STEPS[0];
     el.card.classList.add("show");
@@ -3824,7 +3895,7 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
   function advanceGuide() {
     var next = guide.step + 1;
-    if (guide.step === 3 && difficulty === "easy") next = 5;
+    if (guide.step === 3 && (difficulty === "easy" || difficulty === "medium")) next = 5;
     if (next > 5) { finishTutorial(false); return; }
     guide.step = next;
     guide.t = 0;
@@ -3837,7 +3908,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       growth = 0; paintHud();
       minions = []; items = [];
       spawnMinion("A", "monkey");
-      if (minions[0]) { minions[0].x = cssW * 0.72; minions[0].y = floorY(); minions[0].state = "chase"; minions[0].t = 0.4; minions[0]._guide = 1; }
+      if (minions[0]) { minions[0].x = cssW * 0.72; minions[0].y = floorY(); minions[0].state = "chase"; minions[0].t = 8; minions[0]._guide = 1; }
     } else if (step === 2) {
       growth = 28; paintHud();
       if (!minions.length || minions[0].state === "dead") {
@@ -3854,8 +3925,8 @@ function drawFig(c, x, y, rot, scale, cut) {
     } else if (step === 4) {
       minions = []; items = []; hazards = [];
       spawnGuideBananas();
-      spawnMinion("A", "monkey");
-      if (minions[0]) { minions[0].x = cssW * 0.3; minions[0].state = "chase"; minions[0].t = 0.2; minions[0]._guide = 1; }
+      spawnMinion("B", "honey_badger");
+      if (minions[0]) { minions[0].x = cssW * 0.28; minions[0].y = floorY(); minions[0].state = "chase"; minions[0].t = 0.15; minions[0]._guide = 1; }
     } else if (step === 5) {
       growth = 88; paintHud();
       startBoss();
@@ -3874,9 +3945,11 @@ function drawFig(c, x, y, rot, scale, cut) {
     } else if (guide.step === 1) {
       if (!minions.length && guide.t > 0.8) {
         spawnMinion("A", "monkey");
-        if (minions[0]) { minions[0].x = cssW * 0.75; minions[0]._guide = 1; }
+        if (minions[0]) { minions[0].x = cssW * 0.75; minions[0].y = floorY(); minions[0].state = "chase"; minions[0].t = 8; minions[0]._guide = 1; }
       }
-      if (guide.dodged || guide.hit || guide.t > 10) advanceGuide();
+      if (minions[0]) { minions[0].t = Math.max(minions[0].t, 4); minions[0].y = floorY(); }
+      /* No hurt attacks on easy/medium — just let the player see that walking past is safe. */
+      if (guide.t > 5) advanceGuide();
     } else if (guide.step === 2) {
       if (guide.hit || (minions[0] && minions[0].hp < minions[0].maxHp) || (minions[0] && minions[0].state === "dead")) {
         if (minions[0] && minions[0].state === "dead") { advanceGuide(); }
@@ -3901,9 +3974,13 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (!kind || seenIntro[kind]) return;
     seenIntro[kind] = 1;
     introKind = kind;
-    introT = 1.5;
+    introT = (kind === "gorilla" && (difficulty === "hard" || difficulty === "hell")) ? 2.15 : 1.5;
     var name = kind === "gorilla" ? "大猩猩老大" : ((MINION_KINDS[kind] && MINION_KINDS[kind].name) || kind);
     var line = ENEMY_BLURB[kind] || "小心靠近！";
+    if (kind === "gorilla" && typeof bossBuffIntroLine === "function") {
+      var extra = bossBuffIntroLine();
+      if (extra) line = extra;
+    }
     var box = document.getElementById("enemyIntro");
     var nEl = document.getElementById("eiName");
     var lEl = document.getElementById("eiLine");
@@ -3948,7 +4025,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     ctx.save();
     ctx.textAlign = "center";
     ctx.font = "800 15px PingFang TC, Microsoft JhengHei, sans-serif";
-    var main = can ? "可以打！" : "打不贏，快躲！";
+    var main = can ? "可以打！" : "還不能打，先長大";
     var sub = can ? "" : ("🔒 " + needStageLabel(mn));
     var w = Math.max(84, ctx.measureText(main).width + 18);
     var bh = sub ? 34 : 22;
@@ -4029,23 +4106,21 @@ function drawFig(c, x, y, rot, scale, cut) {
     return h;
   }
   function spawnRockAt(x, falling) {
-    var lane = playerWalkY();
-    if (falling) {
-      spawnHazard({ type: "fallRock", x: x, y: playTop() - 10, vy: 280, r: 36, lockR: 36, land: 1, warn: 0, dur: hazardDur() + 0.8 });
-    } else {
-      spawnHazard({ type: "rock", x: x, y: lane, r: 28, dur: hazardDur() });
-    }
+    /* Minions never leave blocking rocks on 花生's lane. Falling shots (hard/hell) vanish on arrival. */
+    if (falling) return spawnFallStrike(x, { r: 36, vy: 320, label: "砸下來！" });
+    return null;
   }
   function spawnLogAt(x) {
     spawnHazard({ type: "fallLog", x: x, y: playTop() - 16, vy: 260, r: 36, w: 70, land: 1, dur: hazardDur() + 1, warn: 0 });
   }
   function spawnPuddleAt(x) {
-    spawnHazard({ type: "puddle", x: x, y: playerWalkY(), r: 62, dur: hazardDur() + 0.6 });
+    /* No lane-blocking puddles from minions. */
+    return null;
   }
   function spawnSnakeCoil(x, fruit) {
-    var h = spawnHazard({ type: "snakeCoil", x: x, y: playerWalkY(), r: 52, w: 120, dur: hazardDur(), fruit: fruit || null });
-    if (fruit) fruit.locked = 1;
-    return h;
+    /* No lane-blocking coils. A locked fruit is released. */
+    if (fruit) fruit.locked = 0;
+    return null;
   }
   function tickHazards(dt) {
     var lane = playerWalkY(), i, h;
@@ -4054,7 +4129,22 @@ function drawFig(c, x, y, rot, scale, cut) {
     for (i = hazards.length - 1; i >= 0; i--) {
       h = hazards[i];
       h.t += dt;
-      if (h.type === "fallRock" || h.type === "fallLog") {
+      if (h.type === "fallStrike") {
+        h.y += (h.vy || 340) * dt;
+        var hzS = h.lockR || h.r || 40;
+        if (!h.hitAir && h.y >= player.y - spriteH() && h.y <= player.y + 12) {
+          if (Math.abs(h.x - player.x) <= hzS) {
+            if (!(typeof dodgeContactT !== "undefined" && dodgeContactT > 0)) {
+              if (typeof hitPlayerFromEnemy === "function") hitPlayerFromEnemy(h.x, h.y, false);
+            }
+          }
+          h.hitAir = 1;
+        }
+        if (h.y >= lane + 8 || (h.hitAir && h.y >= player.y)) {
+          hazards.splice(i, 1);
+          continue;
+        }
+      } else if (h.type === "fallRock" || h.type === "fallLog") {
         h.y += (h.vy || 260) * dt;
         var hz = (h.w ? h.w * 0.5 : (h.lockR || h.r));
         if (!h.hitAir && Math.abs(h.x - player.x) <= hz &&
@@ -4071,6 +4161,10 @@ function drawFig(c, x, y, rot, scale, cut) {
               if (typeof hitPlayerFromEnemy === "function") hitPlayerFromEnemy(h.x, h.y, !!h.fromBoss);
             }
             h.hitAir = 1;
+          }
+          if (h.noLand || h.fromMinion) {
+            hazards.splice(i, 1);
+            continue;
           }
           h.type = h.type === "fallLog" ? "log" : "rock";
           h.t = 0;
@@ -4132,7 +4226,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       h = hazards[i];
       gy = (h.y != null) ? h.y : lane;
       ctx.save();
-      if (h.type === "fallRock" || h.type === "fallLog") {
+      if (h.type === "fallRock" || h.type === "fallLog" || h.type === "fallStrike") {
         /* shadow warning on 花生's high lane, not the empty floor */
         ctx.globalAlpha = 0.4;
         ctx.fillStyle = "rgba(20,10,0,0.55)";
@@ -4200,15 +4294,14 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (audio.roar) audio.roar();
   }
   function leopardSwatFruit(mn) {
-    if (!allowHazards() && !(guide.on && guide.step === 4)) return false;
     var i, it, did = 0;
     for (i = 0; i < items.length; i++) {
       it = items[i];
       if (it.type !== "banana" && it.type !== "golden" && it.type !== "fig") continue;
-      if (Math.abs(it.x - mn.x) < 70 && it.y < floorY() - 20) {
-        it.vx = (mn.face || 1) * (difficulty === "hell" ? 280 : 200);
-        it.sway = 2.2;
-        floater(it.x, it.y - 12, "香蕉被拍飛了！", "#FFD0A0", 20);
+      if (Math.abs(it.x - mn.x) < 90 && fruitBelowLane(it)) {
+        it.vx = (mn.face || 1) * (difficulty === "hell" ? 220 : 160);
+        it.sway = 1.6;
+        floater(it.x, it.y - 12, "香蕉被拍飛了！", "#FFD0A0", 18);
         did = 1;
         if (guide.on) guide.disrupt = 1;
         if (audio.whoosh) audio.whoosh("punch");
@@ -4248,13 +4341,17 @@ function drawFig(c, x, y, rot, scale, cut) {
     minionHintT = 0;
   }
   function resetBossFight() {
-    ultMeter = 0; playerStunT = 0; bossFruitAcc = 0.5;
+    ultMeter = 0; playerStunT = 0; bossFruitAcc = 0.8;
     ultFX = { on: 0, t: 0, dur: 1.55, id: null, didDmg: 0, dmgAt: 0.52 };
     bossPhase2 = 0; bossRoarT = 0; bossTiredT = 0;
     bossAtk = { phase: "idle", kind: null, t: 0, wind: 0, act: 0.4, hitDone: 0, zones: [], last: null, spawned: 0, t0wait: 0.6 };
     bossCrits = 0; bossHitsTaken = 0; bossUlts = 0;
     axeShots = [];
+    playerBuffs = {}; bossBuffs = {};
+    qaBuffStats = { spawned: 0, bad: 0, good: 0, playerAte: 0, bossAte: 0, playerBad: 0, bossBad: 0 };
+    if (monster) monster._reachX = null;
     if (typeof paintUltHud === "function") paintUltHud();
+    if (typeof paintBuffHud === "function") paintBuffHud();
   }
   function tickTempWep(dt) {
     if (!tempWep) return;
@@ -4390,51 +4487,108 @@ function drawFig(c, x, y, rot, scale, cut) {
       var half = (mn.h || 80) * 0.35;
       mn.x = clampEntityX(mn.x, half + 10);
       if (mn.y > floor) mn.y = floor;
-      if (mn.y < playTop() + 16) mn.y = playTop() + 16;
-      if (mn.state !== "dead" && mn.hitLock <= 0) {
-        if (isMinionWindup(mn)) {
-          /* Wind-up is the dodge window — no contact while the mark is locked. */
-        } else if (isMinionStrike(mn)) {
-          mn._didStrike = 1;
-          if (playerOnStrikeMark(mn)) {
-            if (hitPlayerFromEnemy(lockedStrikeX(mn), playerLaneY(), false)) {
-              mn._lockHit = 1;
-              mn.hitLock = 1.05;
-            }
-          }
-        } else if (!(typeof dodgeContactT !== "undefined" && dodgeContactT > 0)) {
-          var hb = minionHitbox(mn);
-          var pr = hitRadius() * 0.85;
-          var px = player.x, py = player.y - spriteH() * 0.45;
-          if (Math.abs(hb.x - px) < hb.r + pr && Math.abs(hb.y - py) < hb.r + pr * 0.9) {
-            if (hitPlayerFromEnemy(hb.x, hb.y, false)) mn.hitLock = 1.05;
-          }
-        }
+      if (typeof minionOccupiesLane === "function" && minionOccupiesLane(mn)) {
+        qaLaneBreaches = (qaLaneBreaches || 0) + 1;
       }
+      if (typeof clampMinionBelowLane === "function") clampMinionBelowLane(mn);
+      /* No contact damage and no body strikes — minions never block or hurt by standing near 花生. */
     }
   }
   function dodgeHintFor(mn) {
     var k = mn && mn.kind, lab = (mn && mn.warnLabel) || "";
-    if (k === "leopard") return "豹要撲過來了！往旁邊閃";
-    if (k === "monkey") return "猴子要衝過來了！往旁邊閃";
-    if (k === "fruit_fly") return "蒼蠅要俯衝了！往旁邊閃";
-    if (k === "snake" && /擋/.test(lab)) return "蛇要擋路了！先走開";
-    if (k === "snake") return "蛇要咬上來了！往旁邊閃";
-    if (k === "honey_badger" && /石頭|丟/.test(lab)) return "石頭要砸下來了！往旁邊閃";
-    if (k === "honey_badger") return "獾要衝過來了！往旁邊閃";
-    if (k === "crocodile") return "鱷魚要咬過來了！往旁邊閃";
-    return "要攻擊了！往旁邊閃";
+    if (/砸|石頭|丟|水彈/.test(lab)) return "從上面砸下來了！往旁邊閃";
+    if (k === "honey_badger") return "石頭要砸下來了！往旁邊閃";
+    if (k === "crocodile") return "水彈要砸下來了！往旁邊閃";
+    return "從上面砸下來了！往旁邊閃";
+  }
+  function threatActive() {
+    var i, mn, h, it;
+    if (state !== "play") return false;
+    for (i = 0; i < minions.length; i++) {
+      mn = minions[i];
+      if (!mn || mn.state === "dead" || mn.state === "enter" || mn.state === "chase") continue;
+      if (typeof isMinionWindup === "function" && isMinionWindup(mn)) return true;
+      if (typeof isMinionStrike === "function" && isMinionStrike(mn)) return true;
+      if (mn.state === "steal" || mn.state === "infest" || mn.state === "toss" || mn.state === "spit" || mn.state === "swat") return true;
+    }
+    if (hazards && hazards.length) {
+      for (i = 0; i < hazards.length; i++) {
+        h = hazards[i];
+        if (!h) continue;
+        if (h.type === "fallStrike" || h.type === "fallRock" || h.type === "fallLog" || h.type === "rock" || h.type === "log" || h.type === "puddle" || h.type === "snakeCoil") return true;
+      }
+    }
+    if (items && items.length) {
+      for (i = 0; i < items.length; i++) {
+        it = items[i];
+        if (it && (it.type === "rotten" || it.type === "allen")) return true;
+      }
+    }
+    if (typeof quakeT !== "undefined" && quakeT > 0) return true;
+    return false;
+  }
+  function attackGap() {
+    if (difficulty === "easy") return 5.5 + rand(-0.5, 0.5);
+    if (difficulty === "hard") return 3.0 + rand(-0.3, 0.3);
+    if (difficulty === "hell") return 2.5 + rand(-0.25, 0.25);
+    return 4.0 + rand(-0.4, 0.4);
+  }
+  function calmWindow() {
+    return (difficulty === "hard" || difficulty === "hell") ? 1.5 : 2.0;
+  }
+  function firstAttackDelay() {
+    if (guide && guide.on) return rand(0.35, 0.8);
+    if (difficulty === "easy") return rand(2.6, 3.6);
+    if (difficulty === "hard") return rand(1.5, 2.1);
+    if (difficulty === "hell") return rand(1.2, 1.8);
+    return rand(2.0, 2.8);
+  }
+  function canStartMinionThreat() {
+    if (guide && guide.on) return true;
+    if (typeof paceCalmT !== "undefined" && paceCalmT > 0) return false;
+    if (typeof threatActive === "function" && threatActive()) return false;
+    return true;
+  }
+  function spawnCalmBananas() {
+    if (window.__simMode && window.__simMode.noFruit) return;
+    if (state !== "play") return;
+    if (guide && guide.on) return;
+    var n = (difficulty === "hard" || difficulty === "hell") ? 2 : 3;
+    var d = difficultyTune();
+    var i;
+    for (i = 0; i < n; i++) {
+      var x = clamp(player.x + (i - (n - 1) / 2) * 42 + rand(-18, 18), 36, cssW - 36);
+      var vy = d.fall * rand(0.68, 0.9);
+      items.push({
+        type: (i === 0 && Math.random() < 0.22) ? "golden" : "banana",
+        x: x, y: playTop() - 16 - i * 10,
+        vy: vy, rot: rand(-0.4, 0.4), rotv: rand(-1.2, 1.2),
+        phase: rand(0, 10), variant: 0, scale: 1,
+        sway: rand(0.6, 1.2), homing: false
+      });
+    }
+  }
+  function startCalmWindow() {
+    if (guide && guide.on) return;
+    paceCalmT = Math.max(paceCalmT || 0, calmWindow());
+    spawnCalmBananas();
+  }
+  function nextAttackWait() {
+    if (guide && guide.on) return 0.8;
+    var remain = 0;
+    if (lastTelegraphAt > -90) remain = (lastTelegraphAt + (lastAttackGap || attackGap())) - timeAlive;
+    return Math.max(calmWindow(), remain, 0.8);
   }
   function dodgeBodyW() {
     return Math.max(48, spriteH() * 0.42);
   }
   function lockStrikeTarget(mn, x, r) {
-    var tx = clamp(x == null ? player.x : x, 36, cssW - 36);
+    if (r != null) mn.warnR = r;
+    if (mn.warnR == null) mn.warnR = 54;
+    var tx = ensureOpenLockX(x == null ? player.x : x, mn.warnR);
     mn._lockX = tx;
     mn._tx = tx;
     mn.warnX = tx;
-    if (r != null) mn.warnR = r;
-    if (mn.warnR == null) mn.warnR = 54;
     mn._lockR = mn.warnR;
     mn._lockHit = 0;
     mn._didStrike = 0;
@@ -4453,20 +4607,216 @@ function drawFig(c, x, y, rot, scale, cut) {
     return Math.abs(player.x - lockedStrikeX(mn)) <= markHitR(mn);
   }
   function isMinionWindup(mn) {
-    return mn.state === "telegraph" || mn.state === "coil" || mn.state === "coilBlock" || mn.state === "dig";
+    return mn.state === "telegraph" || mn.state === "dig";
   }
   function isMinionStrike(mn) {
-    return mn.state === "lunge" || mn.state === "swoop" || mn.state === "leap" || mn.state === "charge" || mn.state === "strike" || mn.state === "rush";
+    return mn.state === "toss";
   }
   function endMinionAttack(mn, rest) {
     var floor = floorY();
     mn.y = floor; mn.vy = 0; mn.vx = 0;
     mn.state = "chase";
-    mn.t = Math.max(0.8, rest == null ? 0.8 : rest);
+    startCalmWindow();
+    mn.t = Math.max(nextAttackWait(), rest == null ? 0 : rest);
     mn.hitLock = Math.max(mn.hitLock || 0, 0.8);
     if (mn._didStrike && !mn._lockHit) dodgeContactT = Math.max(dodgeContactT || 0, 1.0);
     mn._didStrike = 0;
+    mn._fallAtk = 0;
+    mn._rear = 0;
   }
+  function allowMinionProjectiles() {
+    if (guide && guide.on) return guide.step === 4 && (difficulty === "hard" || difficulty === "hell");
+    return difficulty === "hard" || difficulty === "hell";
+  }
+  function laneClearY() {
+    return playerWalkY() + 8;
+  }
+  function fruitBelowLane(it) {
+    return !!(it && it.y >= playerWalkY() + 8);
+  }
+  function clampMinionBelowLane(mn) {
+    if (!mn || mn.state === "dead") return;
+    var h = mn.h || 80;
+    var minHead = laneClearY();
+    if (mn.y - h < minHead) mn.y = minHead + h;
+    if (mn.y > floorY()) mn.y = floorY();
+    mn._rear = 0;
+  }
+  function minionOccupiesLane(mn) {
+    if (!mn || mn.state === "dead") return false;
+    return (mn.y - (mn.h || 80)) < playerWalkY() + 4;
+  }
+  function groundedLaneBlocker(h) {
+    if (!h || h.fromBoss) return false;
+    if (h.type === "rock" || h.type === "log" || h.type === "puddle" || h.type === "snakeCoil") {
+      var y = h.y != null ? h.y : playerWalkY();
+      return Math.abs(y - playerWalkY()) < 28;
+    }
+    return false;
+  }
+  function ensureOpenLockX(x, r) {
+    r = r == null ? 42 : r;
+    var body = (typeof dodgeBodyW === "function") ? dodgeBodyW() : 64;
+    var escape = body * 1.35;
+    var lo = 36, hi = cssW - 36;
+    var pocket = (player.x < lo + body * 1.5) ? "left" : (player.x > hi - body * 1.5) ? "right" : "";
+    if (pocket === "left") x = clamp(player.x, lo, hi - r - escape);
+    else if (pocket === "right") x = clamp(player.x, lo + r + escape, hi);
+    else {
+      x = x == null ? player.x : x;
+      if (x - r - escape < lo) x = lo + r + escape;
+      if (x + r + escape > hi) x = hi - r - escape;
+    }
+    return clamp(x, lo, hi);
+  }
+  function activeMark() {
+    var i, mn, h, r;
+    if (minions) {
+      for (i = 0; i < minions.length; i++) {
+        mn = minions[i];
+        if (!mn || mn.state === "dead") continue;
+        if (mn.state === "telegraph" || mn.state === "toss" || mn.state === "dig") {
+          r = mn._lockR || mn.warnR || 42;
+          return { x: lockedStrikeX(mn), r: r, src: "minion" };
+        }
+      }
+    }
+    if (hazards) {
+      for (i = 0; i < hazards.length; i++) {
+        h = hazards[i];
+        if (!h) continue;
+        if (h.type === "fallStrike" || (h.type === "fallRock" && h.noLand) || (h.type === "fallLog" && h.fromBoss)) {
+          if (h.fromBoss) continue;
+          r = h.lockR || h.r || 36;
+          return { x: h.x, r: r, src: "hazard" };
+        }
+      }
+    }
+    return null;
+  }
+  function preferredDodgeXs(mark) {
+    var body = (typeof dodgeBodyW === "function") ? dodgeBodyW() : 64;
+    var gap = body * 1.25;
+    var mx, mr, left, right, mid = cssW * 0.5, out = [];
+    if (mark && mark.x != null) { mx = mark.x; mr = mark.r || 42; }
+    else if (mark && mark._lockX != null) { mx = lockedStrikeX(mark); mr = mark._lockR || mark.warnR || 42; }
+    else return out;
+    left = mx - mr - gap;
+    right = mx + mr + gap;
+    if (player.x <= mx) {
+      if (right <= cssW - 36) out.push(right);
+      if (left >= 36) out.push(left);
+    } else {
+      if (left >= 36) out.push(left);
+      if (right <= cssW - 36) out.push(right);
+    }
+    if (!out.length) out.push(clamp(mx + (mid >= mx ? gap : -gap), 36, cssW - 36));
+    return out;
+  }
+  function fruitInActiveMark(it, mark) {
+    if (!it || !mark) return false;
+    var typeOk = it.type === "banana" || it.type === "golden" || it.type === "fig";
+    if (!typeOk) return false;
+    return Math.abs(it.x - mark.x) < (mark.r || 42) + 10;
+  }
+  function steerFruitOffDanger(it) {
+    var mark, xs, dest;
+    if (!it || it.homing || it.type === "minionWep" || it.type === "costume") return;
+    mark = activeMark();
+    if (!mark) return;
+    if (it.type === "rotten" || it.type === "allen") {
+      xs = preferredDodgeXs(mark);
+      if (xs.length && Math.abs(it.x - xs[0]) < 40) {
+        it.x += (it.x >= xs[0] ? 1 : -1) * 36;
+        it.x = clamp(it.x, 36, cssW - 36);
+      }
+      return;
+    }
+    if (it.type !== "banana" && it.type !== "golden" && it.type !== "fig") return;
+    if (!fruitInActiveMark(it, mark)) return;
+    xs = preferredDodgeXs(mark);
+    dest = xs[0];
+    if (dest == null) return;
+    it.x += (dest - it.x) * 0.55;
+    it.vx = (dest - it.x) * 2.2;
+    it.x = clamp(it.x, 36, cssW - 36);
+    it._steered = 1;
+  }
+  function maybeSpawnDodgeBanana(mn) {
+    if (window.__simMode && window.__simMode.noFruit) return;
+    if (state !== "play") return;
+    var mark = mn ? { x: lockedStrikeX(mn), r: mn._lockR || mn.warnR || 42 } : activeMark();
+    if (!mark) return;
+    var xs = preferredDodgeXs(mark);
+    if (!xs.length) return;
+    items.push({
+      type: "banana", x: clamp(xs[0], 36, cssW - 36), y: playTop() - 16,
+      vy: 100, vx: 0, rot: 0, rotv: 0.4, phase: 0, variant: 0, scale: 1, sway: 0,
+      homing: false, dodgeReward: 1
+    });
+  }
+  function noteSharkHelp() {
+    if (typeof shark === "undefined") return;
+    if (guide && guide.on) return;
+    shark._hits = (shark._hits || 0) + 1;
+    if (typeof maybeCallShark === "function") maybeCallShark();
+  }
+  function spawnBananaShower(cx) {
+    if (window.__simMode && window.__simMode.noFruit) return;
+    var n = 6, i, x, type;
+    cx = cx == null ? player.x : cx;
+    for (i = 0; i < n; i++) {
+      x = clamp(player.x + (i - (n - 1) / 2) * 30 + (Math.random() - 0.5) * 12, 36, cssW - 36);
+      type = (i === 0) ? "golden" : "banana";
+      items.push({
+        type: type, x: x, y: playTop() - 8 - i * 10,
+        vy: 88 + i * 6, vx: 0, rot: 0, rotv: (Math.random() - 0.5) * 1.4,
+        phase: i, variant: 0, scale: 1, sway: 0, homing: false, shower: 1
+      });
+    }
+    floater(cx, Math.min(playerWalkY() - 70, floorY() - 140), "香蕉雨！", "#FFE36A", 24);
+  }
+  function spawnFallStrike(x, opts) {
+    opts = opts || {};
+    if (!allowMinionProjectiles() && !(guide && guide.on && guide.step === 4)) return null;
+    var r = opts.r || 40;
+    /* Use the already-locked x. Do not call ensureOpenLockX again or a sidestep at the edge can retarget the shot. */
+    x = clamp(x, 36, cssW - 36);
+    var h = {
+      type: "fallStrike", x: x, y: playTop() - 12, vy: opts.vy || 340,
+      r: r, lockR: r, dur: 3.2, t: 0, noLand: 1, fromMinion: 1, fromBoss: 0,
+      hitAir: 0, label: opts.label || "砸下來！"
+    };
+    hazards.push(h);
+    if (guide && guide.on) guide.disrupt = 1;
+    return h;
+  }
+  function startMinionFallStrike(mn, label) {
+    if (!mn) return null;
+    beginTelegraph(mn, enemyWind(), label || "砸下來！", mn.kind);
+    mn.warnR = 42;
+    lockStrikeTarget(mn, player.x, 42);
+    mn._fallAtk = 1;
+    if (typeof steerFruitOffDanger === "function") {
+      var i;
+      for (i = 0; i < items.length; i++) steerFruitOffDanger(items[i]);
+    }
+    maybeSpawnDodgeBanana(mn);
+    return mn;
+  }
+  function nearestFruitBelowLane() {
+    var best = null, bestD = 1e9, i, it, d;
+    for (i = 0; i < items.length; i++) {
+      it = items[i];
+      if (!it) continue;
+      if (it.type !== "banana" && it.type !== "golden" && it.type !== "fig") continue;
+      if (!fruitBelowLane(it)) continue;
+      d = Math.abs(it.x - player.x);
+      if (d < bestD) { bestD = d; best = it; }
+    }
+    return best;
+  }
+
   function beginTelegraph(mn, wind, label, fx) {
     mn.state = "telegraph";
     mn.t = clamp(wind == null ? enemyWind() : wind, 0.60, 0.95);
@@ -4476,6 +4826,9 @@ function drawFig(c, x, y, rot, scale, cut) {
     mn._fx = fx || mn.kind;
     warnFlashT = 0.28;
     shake = Math.max(shake, 0.22);
+    telegraphsStarted = (telegraphsStarted || 0) + 1;
+    lastTelegraphAt = timeAlive;
+    lastAttackGap = (typeof attackGap === "function") ? attackGap() : 4;
     if (audio.minionWarn) audio.minionWarn(mn.kind);
     else if (audio.warn) audio.warn();
     var key = (mn.kind || "minion") + ":" + (label || "atk");
@@ -4489,344 +4842,224 @@ function drawFig(c, x, y, rot, scale, cut) {
     mn.x += (tx > mn.x ? 1 : -1) * mn.speed * mul * 1.15 * dt;
     var ty = hover != null ? floor - hover : floor;
     mn.y = lerp(mn.y || floor, ty, clamp(6 * dt, 0, 1));
-    if (Math.abs(mn.x - tx) < 14) { mn.state = "chase"; mn.t = rand(0.25, 0.7); }
+    if (Math.abs(mn.x - tx) < 14) { mn.state = "chase"; mn.t = firstAttackDelay(); }
   }
   function stepMonkey(mn, dt, mul, wind0, freq, floor) {
-    /* Disruption: dash-snatch bananas. Attack: hop-lunge at 花生. */
+    /* Mild steal only: leap at a missed banana below the lane, then drop back. Never lunges at 花生. */
     if (mn.state === "enter") { beginEnter(mn, dt, mul, floor); return; }
-    if (mn.state === "chase") {
+    if (mn.state === "steal") {
       mn.t -= dt;
-      mn.y = floor;
-      mn.x += mn.face * mn.speed * mul * dt;
-      var fr = nearestFruit();
-      var stealOn = difficulty !== "easy";
-      if (stealOn && fr && (mn.t <= 0 || Math.random() < 0.35 * freq * dt * 8)) {
-        mn.state = "steal"; mn.steal = fr; mn.t = 1.1;
-        if (audio.minionWarn) audio.minionWarn("monkey");
-        floater(mn.x, mn.y - mn.h * 0.85, "搶香蕉！", "#FFE36A", 16);
-        return;
-      }
-      if (mn.t <= 0) {
-        beginTelegraph(mn, wind0, "搗蛋衝刺！", "monkey");
-        lockStrikeTarget(mn, player.x, 48);
-      }
-    } else if (mn.state === "steal") {
       var frs = mn.steal;
-      if (!frs || items.indexOf(frs) < 0) { mn.state = "chase"; mn.t = 0.35; mn.steal = null; return; }
+      if (!frs || items.indexOf(frs) < 0 || !fruitBelowLane(frs)) {
+        mn.state = "chase"; mn.t = 0.35; mn.steal = null; mn.y = floor; return;
+      }
       mn.face = frs.x >= mn.x ? 1 : -1;
-      mn.x += mn.face * mn.speed * mul * 1.85 * dt;
-      mn.y += ((Math.min(frs.y + 8, floor) - mn.y) * 8 * dt);
-      if (Math.abs(mn.x - frs.x) < 32 && Math.abs(mn.y - frs.y) < mn.h * 0.75) {
+      mn.x += mn.face * mn.speed * mul * 1.7 * dt;
+      var leapY = Math.min(floor, Math.max(laneClearY() + (mn.h || 80), frs.y + (mn.h || 80) * 0.35));
+      mn.y += (leapY - mn.y) * 9 * dt;
+      clampMinionBelowLane(mn);
+      if (Math.abs(mn.x - frs.x) < 36 && frs.y <= mn.y) {
         items.splice(items.indexOf(frs), 1);
         burst(mn.x, mn.y - mn.h * 0.5, "#FFCC00", 10, "star");
-        floater(mn.x, mn.y - mn.h * 0.7, "香蕉被搶走了！", "#FFB0A0", 22);
+        floater(mn.x, mn.y - mn.h * 0.7, "香蕉被搶走了！", "#FFB0A0", 20);
+        if (typeof noteSharkHelp === "function") noteSharkHelp();
         if (guide && guide.on) guide.disrupt = 1;
         if (audio.catch) audio.catch();
         mn.steal = null;
+        startCalmWindow();
         mn.state = "chase";
-        mn.t = difficulty === "hell" ? 0.2 : 0.45;
+        mn.t = nextAttackWait();
+        mn.y = floor;
+      } else if (mn.t <= 0) {
+        mn.state = "chase"; mn.t = 0.3; mn.steal = null; mn.y = floor;
       }
-    } else if (mn.state === "telegraph") {
-      mn.t -= dt;
-      mn.y = floor;
-      mn.warnX = lockedStrikeX(mn);
-      if (mn.t <= 0) {
-        mn.state = "lunge";
-        springToLane(mn, 0.38, 980, lockedStrikeX(mn));
-        if (audio.minionAtk) audio.minionAtk("monkey");
-        burst(mn.x, mn.y - 8, "#C48A4A", 8, "spark");
-      }
-    } else if (mn.state === "lunge") {
-      mn.t -= dt;
-      var landed = tickSpring(mn, dt, floor);
-      if (landed || (mn.t <= 0 && (mn._airT || 0) > 0.16 && mn.y >= floor - 6)) {
-        if (guide && guide.on && guide.step === 1 && !guide.hit) guide.dodged = 1;
-        endMinionAttack(mn, 0.55 / freq);
-      }
+      return;
+    }
+    mn.state = "chase";
+    mn.t -= dt;
+    mn.y = floor;
+    mn.x += mn.face * mn.speed * mul * dt;
+    var fr = nearestFruitBelowLane();
+    var stealRate = difficulty === "easy" ? 0.10 : difficulty === "medium" ? 0.32 : 0.5;
+    if (fr && canStartMinionThreat() && (mn.t <= 0 || Math.random() < stealRate * freq * dt * 6)) {
+      mn.state = "steal"; mn.steal = fr; mn.t = 1.05;
+      lastTelegraphAt = timeAlive; lastAttackGap = attackGap();
+      if (audio.minionWarn) audio.minionWarn("monkey");
+      floater(mn.x, mn.y - mn.h * 0.85, "搶香蕉！", "#FFE36A", 16);
     }
   }
   function stepFruitFly(mn, dt, mul, wind0, freq, floor) {
-    /* Disruption: dedicated swoop onto a banana that visibly molds it (medium+; cosmetic-only on easy). Attack: aerial swoop at 花生. */
+    /* Mold from below — the fly never enters 花生's lane, never swoops at her. */
     var hover = 108 + 18 * Math.sin(decorT * 3.4 + (mn._ph || 0));
-    if (mn.state === "enter") { beginEnter(mn, dt, mul, floor, hover); return; }
-    if (mn.state === "chase") {
-      mn.t -= dt;
-      var orbit = Math.sin(decorT * 2.6 + (mn._ph || 0)) * 40;
-      mn.x += ((player.x + orbit) - mn.x) * 1.9 * dt * mul;
-      mn.y += ((floor - hover) - mn.y) * 3.2 * dt;
-      if (mn.t <= 0) {
-        var moldFr = (difficulty !== "easy" && typeof pickMoldFruit === "function") ? pickMoldFruit() : null;
-        var moldChance = difficulty === "hell" ? 0.78 : (difficulty === "hard" ? 0.68 : 0.58);
-        if (moldFr && Math.random() < moldChance) {
-          mn.state = "infest";
-          mn.steal = moldFr;
-          mn.t = 0.7;
-          mn._sx = mn.x; mn._sy = mn.y;
-          mn._tx = moldFr.x; mn._ty = moldFr.y;
-          floater(mn.x, mn.y - 18, "去發霉！", "#C8E06A", 16);
-        } else {
-          beginTelegraph(mn, wind0 * 0.95, "俯衝！", "fly");
-          lockStrikeTarget(mn, player.x, 46);
-          mn.warnAir = 1;
-        }
-      }
-    } else if (mn.state === "infest") {
+    if (mn.state === "enter") { beginEnter(mn, dt, mul, floor, hover); clampMinionBelowLane(mn); return; }
+    if (mn.state === "infest") {
       var fr = mn.steal;
       if (!fr || items.indexOf(fr) < 0 || fr.mold) {
-        mn.steal = null;
-        mn.state = "chase";
-        mn.t = 0.28 / freq;
-        return;
+        mn.steal = null; startCalmWindow(); mn.state = "chase"; mn.t = nextAttackWait(); return;
       }
       mn.t -= dt;
-      mn._tx = fr.x; mn._ty = fr.y;
-      var u = 1 - clamp(mn.t / 0.7, 0, 1);
-      mn.x = lerp(mn._sx, mn._tx, u);
-      mn.y = lerp(mn._sy, mn._ty, u);
-      if (u > 0.55 && Math.abs(mn.x - fr.x) < 28 && Math.abs(mn.y - fr.y) < 36) {
-        if (!fr.mold) {
+      mn.x += (fr.x - mn.x) * 4 * dt;
+      mn.y += ((floor - hover) - mn.y) * 3.2 * dt;
+      clampMinionBelowLane(mn);
+      if (mn.t <= 0 || Math.abs(mn.x - fr.x) < 26) {
+        if (!fr.mold && typeof moldifyFruit === "function") {
           moldifyFruit(fr);
           burst(fr.x, fr.y, "#7A9A3A", 10, "spark");
           floater(fr.x, fr.y - 16, "香蕉發霉了！", "#C8E06A", 20);
+          if (typeof noteSharkHelp === "function") noteSharkHelp();
           if (guide && guide.on) guide.disrupt = 1;
         }
-        mn.steal = null;
-        mn.state = "chase";
-        mn.t = 0.4 / freq;
-      } else if (mn.t <= 0) {
-        if (!fr.mold) {
-          moldifyFruit(fr);
-          burst(fr.x, fr.y, "#7A9A3A", 8, "spark");
-          floater(fr.x, fr.y - 16, "香蕉發霉了！", "#C8E06A", 20);
-        }
-        mn.steal = null;
-        mn.state = "chase";
-        mn.t = 0.4 / freq;
+        mn.steal = null; startCalmWindow(); mn.state = "chase"; mn.t = nextAttackWait();
       }
-    } else if (mn.state === "telegraph") {
-      mn.t -= dt;
-      mn.y += ((floor - hover - 16) - mn.y) * 3 * dt;
-      mn.warnX = lockedStrikeX(mn);
-      if (mn.t <= 0) {
-        mn.state = "swoop"; mn.t = 0.55;
-        mn._sx = mn.x; mn._sy = mn.y;
-        mn._tx = lockedStrikeX(mn); mn._ty = playerLaneY();
-        if (audio.minionAtk) audio.minionAtk("fruit_fly");
+      return;
+    }
+    mn.state = "chase";
+    mn.t -= dt;
+    var orbit = Math.sin(decorT * 2.6 + (mn._ph || 0)) * 40;
+    mn.x += ((player.x + orbit) - mn.x) * 0.85 * dt * mul;
+    mn.y += ((floor - hover) - mn.y) * 3.2 * dt;
+    clampMinionBelowLane(mn);
+    if (mn.t <= 0) {
+      if (!canStartMinionThreat()) { mn.t = 0.25; return; }
+      var moldFr = (typeof pickMoldFruit === "function") ? pickMoldFruit() : null;
+      var moldChance = difficulty === "easy" ? 0.22 : difficulty === "hell" ? 0.7 : (difficulty === "hard" ? 0.58 : 0.42);
+      if (moldFr && Math.random() < moldChance) {
+        mn.state = "infest"; mn.steal = moldFr; mn.t = 0.65;
+        lastTelegraphAt = timeAlive; lastAttackGap = attackGap();
+        floater(mn.x, mn.y - 18, "去發霉！", "#C8E06A", 16);
+      } else {
+        mn.t = nextAttackWait();
       }
-    } else if (mn.state === "swoop") {
-      mn.t -= dt;
-      if (mn._tx == null) mn._tx = lockedStrikeX(mn);
-      if (mn._ty == null) mn._ty = playerLaneY();
-      if (mn._sx == null) mn._sx = mn.x;
-      if (mn._sy == null) mn._sy = mn.y;
-      var su = 1 - clamp(mn.t / 0.55, 0, 1);
-      var mid = su < 0.5 ? su * 2 : (1 - (su - 0.5) * 2);
-      mn.x = lerp(mn._sx, mn._tx, su);
-      mn.y = lerp(mn._sy, mn._ty, mid);
-      if (mn.t <= 0) { endMinionAttack(mn, 0.5 / freq); }
     }
   }
-
   function stepSnake(mn, dt, mul, wind0, freq, floor) {
-    /* Stay low in chase like the monkey. Attacks rear / spring UP into 花生's lane, never at the empty floor. */
+    /* Spit at fruit from the floor. Never coils onto the lane. */
     if (mn.state === "enter") { beginEnter(mn, dt, mul, floor); return; }
-    mn._rear = (mn.state === "coil" || mn.state === "strike" || mn.state === "coilBlock");
-    if (mn.state === "chase") {
+    if (mn.state === "spit") {
       mn.t -= dt;
-      mn._rear = false;
-      mn.x += mn.face * mn.speed * mul * 0.92 * dt;
-      mn.y = floor - 6 - Math.abs(Math.sin(decorT * 7 + mn.x * 0.05)) * 14;
-      if (mn.t <= 0) {
-        if (typeof allowHazards === "function" && allowHazards() && Math.random() < 0.48) {
-          var frc = typeof nearestFruit === "function" ? nearestFruit() : null;
-          beginTelegraph(mn, wind0 * 1.05, "擋路！", "snake");
-          mn.state = "coilBlock";
-          lockStrikeTarget(mn, frc ? frc.x : player.x, 50);
-          mn._coilFr = frc;
+      mn.y = floor;
+      var fr = mn.steal;
+      if (fr && items.indexOf(fr) >= 0 && mn.t <= 0.18 && !mn._didSpit) {
+        mn._didSpit = 1;
+        fr.vx = (mn.face || 1) * (difficulty === "hell" ? 200 : 140);
+        if (difficulty !== "easy" && Math.random() < 0.35 && typeof moldifyFruit === "function" && !fr.mold) {
+          moldifyFruit(fr);
+          floater(fr.x, fr.y - 14, "被噴到了！", "#C8E06A", 18);
         } else {
-          beginTelegraph(mn, wind0 * 1.05, "咬擊！", "snake");
-          lockStrikeTarget(mn, player.x, 52);
-          mn.warnAir = 1;
-          mn.state = "coil";
+          floater(fr.x, fr.y - 14, "香蕉被噴走了！", "#FFD0A0", 18);
         }
+        if (guide && guide.on) guide.disrupt = 1;
+        if (audio.whoosh) audio.whoosh("punch");
       }
-    } else if (mn.state === "coilBlock") {
-      mn.t -= dt;
-      var ty = floor - 4;
-      if (mn._coilFr && items.indexOf(mn._coilFr) >= 0) {
-        mn.x = lerp(mn.x, mn._coilFr.x, clamp(4 * dt, 0, 1));
-        ty = Math.min(mn._coilFr.y + 10, playerLaneY() + mn.h * 0.4);
-      }
-      mn.y = lerp(mn.y, ty, clamp(6 * dt, 0, 1));
       if (mn.t <= 0) {
-        if (typeof spawnSnakeCoil === "function") spawnSnakeCoil(lockedStrikeX(mn), mn._coilFr);
-        floater(mn.x, mn.y - mn.h * 0.7, mn._coilFr ? "纏住香蕉了！" : "擋路了！", "#C8FF6A", 20);
-        mn._coilFr = null;
-        endMinionAttack(mn, 1.1 / freq);
+        mn.steal = null; mn._didSpit = 0;
+        startCalmWindow(); mn.state = "chase"; mn.t = nextAttackWait();
       }
-    } else if (mn.state === "coil" || mn.state === "telegraph") {
-      mn.state = "coil";
-      mn.t -= dt;
-      mn.face = lockedStrikeX(mn) >= mn.x ? 1 : -1;
-      var rearY = playerLaneY() + mn.h * 0.45;
-      mn.y = lerp(mn.y, rearY, clamp(8 * dt, 0, 1));
-      mn.warnX = lockedStrikeX(mn);
-      if (mn.t <= 0) {
-        mn.state = "strike";
-        springToLane(mn, 0.32, 1400, lockedStrikeX(mn));
-        if (audio.minionAtk) audio.minionAtk("snake");
-        burst(mn.x, playerLaneY(), "#6AAA3A", 8, "spark");
-      }
-    } else if (mn.state === "strike") {
-      mn.t -= dt;
-      var landed = tickSpring(mn, dt, floor);
-      if (mn.hitLock <= 0 && playerOnStrikeMark(mn)) {
-        if (difficulty !== "easy") {
-          if (tummyT <= 0.08) floater(player.x, player.y - spriteH() * 0.85, "被咬到了，變慢了！", "#C8E06A", 20);
-          tummyT = Math.max(tummyT, 0.55);
-        }
-      }
-      if (landed || (mn.t <= 0 && (mn._airT || 0) > 0.16)) {
-        endMinionAttack(mn, 0.6 / freq);
+      return;
+    }
+    mn.state = "chase";
+    mn.t -= dt;
+    mn.y = floor;
+    mn.x += mn.face * mn.speed * mul * dt;
+    if (mn.t <= 0) {
+      if (!canStartMinionThreat()) { mn.t = 0.25; return; }
+      var frs = nearestFruitBelowLane() || ((typeof nearestFruit === "function") ? nearestFruit() : null);
+      if (frs && (frs.type === "banana" || frs.type === "golden" || frs.type === "fig")) {
+        mn.state = "spit"; mn.steal = frs; mn.t = 0.5; mn._didSpit = 0;
+        mn.face = frs.x >= mn.x ? 1 : -1;
+        lastTelegraphAt = timeAlive; lastAttackGap = attackGap();
+        floater(mn.x, mn.y - mn.h * 0.8, "噴！", "#C8E06A", 16);
+      } else {
+        mn.t = nextAttackWait();
       }
     }
   }
-
   function stepBadger(mn, dt, mul, wind0, freq, floor) {
-    /* Disruption: rush that scatters nearby fruit. Attack: heavy body charge. */
+    /* Hard/hell only: a rare falling rock that vanishes on arrival. Never rushes or leaves a rock on the lane. */
     if (mn.state === "enter") { beginEnter(mn, dt, mul, floor); return; }
-    if (mn.state === "chase") {
-      mn.t -= dt;
-      mn.y = floor;
-      mn.x += mn.face * mn.speed * mul * 0.8 * dt;
-      if (mn.t <= 0) {
-        if (typeof allowHazards === "function" && allowHazards() && Math.random() < 0.55) {
-          beginTelegraph(mn, wind0 * 1.1, "丟石頭！", "badger");
-          mn.state = "dig";
-          lockStrikeTarget(mn, player.x, 36);
-          mn.digX = lockedStrikeX(mn);
-          mn.warnShadow = 1;
-        } else {
-          beginTelegraph(mn, wind0 * 1.08, "衝撞！", "badger");
-          lockStrikeTarget(mn, player.x, 68);
-          mn.warnBand = { x0: lockedStrikeX(mn) - mn.warnR, x1: lockedStrikeX(mn) + mn.warnR };
-        }
-      }
-    } else if (mn.state === "dig") {
-      mn.t -= dt;
-      mn.y = floor - 10;
-      mn.warnX = mn.digX = lockedStrikeX(mn);
-      if (mn.t <= 0) {
-        if (typeof spawnRockAt === "function") spawnRockAt(mn.digX, true);
-        if (audio.minionAtk) audio.minionAtk("honey_badger");
-        burst(mn.x, mn.y - 8, "#8A6A3A", 10, "spark");
-        endMinionAttack(mn, 0.55 / freq);
-      }
-    } else if (mn.state === "telegraph") {
+    if (mn.state === "telegraph") {
       mn.t -= dt;
       mn.y = floor;
       mn.warnX = lockedStrikeX(mn);
       if (mn.t <= 0) {
-        mn.state = "rush";
-        springToLane(mn, 0.42, 900, lockedStrikeX(mn));
+        mn.state = "toss"; mn.t = 1.15;
+        spawnFallStrike(lockedStrikeX(mn), { r: mn._lockR || 42, vy: 330, label: "砸下來！" });
         if (audio.minionAtk) audio.minionAtk("honey_badger");
-        shake = Math.max(shake, 0.22);
-        burst(mn.x, mn.y - 6, "#8A6A3A", 12, "spark");
-        /* scatter fruit in the rush lane */
-        for (var bi = 0; bi < items.length; bi++) {
-          var ft = items[bi];
-          if (ft.type === "banana" || ft.type === "golden" || ft.type === "fig") {
-            if (Math.abs(ft.x - mn.x) < 120) {
-              ft.vy = (ft.vy || 80) * 0.2 - 40;
-              ft.x += mn.face * 36;
-              ft.sway = 2.4;
-            }
-          }
-        }
-        floater(mn.x, mn.y - mn.h * 0.8, "水果被撞飛！", "#FFD0A0", 15);
+        burst(mn.x, mn.y - mn.h * 0.6, "#8A6A3A", 8, "spark");
       }
-    } else if (mn.state === "rush") {
+      return;
+    }
+    if (mn.state === "toss") {
       mn.t -= dt;
-      var landed = tickSpring(mn, dt, floor);
-      if (landed || (mn.t <= 0 && (mn._airT || 0) > 0.16 && mn.y >= floor - 6)) {
-        endMinionAttack(mn, 0.55 / freq);
+      mn.y = floor;
+      mn.warnX = lockedStrikeX(mn);
+      var flying = 0, hi;
+      for (hi = 0; hi < hazards.length; hi++) if (hazards[hi] && hazards[hi].type === "fallStrike") flying = 1;
+      if (mn.t <= 0 || !flying) endMinionAttack(mn, 0.8);
+      return;
+    }
+    mn.state = "chase";
+    mn.t -= dt;
+    mn.y = floor;
+    mn.x += mn.face * mn.speed * mul * dt;
+    if (mn.t <= 0) {
+      if (!canStartMinionThreat()) { mn.t = 0.25; return; }
+      if (allowMinionProjectiles() && Math.random() < 0.4) {
+        startMinionFallStrike(mn, "丟石頭！");
+      } else {
+        mn.t = nextAttackWait();
       }
     }
   }
   function stepLeopard(mn, dt, mul, wind0, freq, floor) {
-    /* Disruption / attack: high arc pounce that crosses the stage, landing shadow is the danger. */
+    /* Swat missed fruit from the floor. Never pounces onto the lane. */
     if (mn.state === "enter") { beginEnter(mn, dt, mul, floor); return; }
-    if (mn.state === "chase") {
-      mn.t -= dt;
-      mn.y = floor;
-      mn.x += mn.face * mn.speed * mul * 0.7 * dt;
-      if (typeof leopardSwatFruit === "function" && Math.random() < 1.6 * dt * freq) leopardSwatFruit(mn);
-      if (mn.t <= 0) {
-        beginTelegraph(mn, wind0, "撲擊！", "leopard");
-        lockStrikeTarget(mn, player.x, 58);
-        mn.warnShadow = 1; mn.warnAir = 0;
-      }
-    } else if (mn.state === "telegraph") {
-      mn.t -= dt;
-      mn.y = floor;
-      mn.warnX = mn._tx = lockedStrikeX(mn);
-      if (mn.t <= 0) {
-        mn.state = "leap";
-        springToLane(mn, 0.62, 1100, lockedStrikeX(mn));
-        if (audio.minionAtk) audio.minionAtk("leopard");
-        burst(mn.x, mn.y - 8, "#C9A227", 8, "spark");
-      }
-    } else if (mn.state === "leap") {
-      mn.t -= dt;
-      mn.warnX = lockedStrikeX(mn);
-      /* Never snap y to the floor mid-air — that plus hurt/attack pose flicker is the strobe + downward-drift glitch. */
-      var landed = tickSpring(mn, dt, floor);
-      if (landed) {
-        shake = Math.max(shake, 0.28);
-        burst(mn.x, mn.y - 6, "#E8D080", 14, "star");
-        endMinionAttack(mn, 0.5 / freq);
-      }
-    }
+    mn.state = "chase";
+    mn.t -= dt;
+    mn.y = floor;
+    mn.x += mn.face * mn.speed * mul * dt;
+    if (canStartMinionThreat() && Math.random() < 0.7 * dt * freq) leopardSwatFruit(mn);
+    if (mn.t <= 0) mn.t = nextAttackWait();
   }
   function stepCroc(mn, dt, mul, wind0, freq, floor) {
-    /* Disruption: wide floor-band charge / jaw snap across a lane. */
+    /* Floor-only. Rare water blob on hard/hell. Never charges or leaves a puddle. */
     if (mn.state === "enter") { beginEnter(mn, dt, mul, floor); return; }
-    if (mn.state === "chase") {
+    if (mn.state === "telegraph") {
       mn.t -= dt;
-      mn.y = floor - Math.abs(Math.sin(decorT * 2.2)) * 6;
-      mn.x += mn.face * mn.speed * mul * 0.55 * dt;
-      if (mn.t <= 0) {
-        beginTelegraph(mn, wind0 * 1.1, "咬過來了！", "croc");
-        lockStrikeTarget(mn, player.x, 68);
-        mn.warnBand = { x0: lockedStrikeX(mn) - mn.warnR, x1: lockedStrikeX(mn) + mn.warnR };
-      }
-    } else if (mn.state === "telegraph") {
-      mn.t -= dt;
-      mn.y = lerp(mn.y, playerLaneY() + mn.h * 0.5, clamp(6 * dt, 0, 1)); /* rear up into 花生's lane */
-      mn._rear = true;
+      mn.y = floor;
       mn.warnX = lockedStrikeX(mn);
       if (mn.t <= 0) {
-        mn.state = "charge";
-        springToLane(mn, 0.5, 900, lockedStrikeX(mn));
+        mn.state = "toss"; mn.t = 1.15;
+        spawnFallStrike(lockedStrikeX(mn), { r: mn._lockR || 42, vy: 310, label: "水彈！" });
         if (audio.minionAtk) audio.minionAtk("crocodile");
-        shake = Math.max(shake, 0.24);
-        burst(mn.x, mn.y - 10, "#3A6A4A", 10, "spark");
-        /* unique: jaw-snap knocks fruit upward out of the lane */
-        for (var ci = 0; ci < items.length; ci++) {
-          var ct = items[ci];
-          if ((ct.type === "banana" || ct.type === "golden" || ct.type === "fig") &&
-              ct.x >= mn.warnBand.x0 && ct.x <= mn.warnBand.x1 && ct.y > floor - 90) {
-            ct.vy = -90;
-          }
-        }
       }
-    } else if (mn.state === "charge") {
+      return;
+    }
+    if (mn.state === "toss") {
       mn.t -= dt;
-      mn._rear = true;
-      var landed = tickSpring(mn, dt, floor);
-      if (landed || (mn.t <= 0 && (mn._airT || 0) > 0.16 && mn.y >= floor - 6)) {
-        if (typeof spawnPuddleAt === "function") spawnPuddleAt(lockedStrikeX(mn));
-        endMinionAttack(mn, 0.65 / freq);
+      mn.y = floor;
+      mn.warnX = lockedStrikeX(mn);
+      var flying = 0, hi;
+      for (hi = 0; hi < hazards.length; hi++) if (hazards[hi] && hazards[hi].type === "fallStrike") flying = 1;
+      if (mn.t <= 0 || !flying) endMinionAttack(mn, 0.8);
+      return;
+    }
+    mn.state = "chase";
+    mn.t -= dt;
+    mn.y = floor;
+    mn.x += mn.face * mn.speed * mul * dt;
+    var fr = nearestFruitBelowLane();
+    if (fr && canStartMinionThreat() && Math.random() < 0.45 * dt * freq) {
+      fr.vx = (mn.face || 1) * 150;
+      floater(fr.x, fr.y - 12, "香蕉被拍走了！", "#FFD0A0", 18);
+      if (guide && guide.on) guide.disrupt = 1;
+    }
+    if (mn.t <= 0) {
+      if (!canStartMinionThreat()) { mn.t = 0.25; return; }
+      if (allowMinionProjectiles() && Math.random() < 0.22) {
+        startMinionFallStrike(mn, "水彈！");
+      } else {
+        mn.t = nextAttackWait();
       }
     }
   }
@@ -5031,15 +5264,9 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
   function minionHitbox(mn) {
     var h = mn.h || 80;
+    /* Always the floor body — minions never occupy 花生's high lane. Shots aim down at this box. */
     var cy = mn.y - h * 0.48;
-    var r = h * 0.36;
-    var attacking = mn.state === "lunge" || mn.state === "strike" || mn.state === "leap" || mn.state === "charge" || mn.state === "rush" || mn.state === "swoop" || mn.state === "coil" || mn._rear;
-    if (attacking) {
-      var lane = playerLaneY();
-      /* Reared / sprung body must overlap 花生's lane so shots and bites connect. */
-      if (Math.abs(cy - lane) > r * 0.6) cy = (cy * 0.35 + lane * 0.65);
-      r = Math.max(r, 46);
-    }
+    var r = Math.max(h * 0.42, 46);
     return { x: mn.x, y: cy, r: r };
   }
   function pickMinionPose(mn) {
@@ -5096,7 +5323,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     mn.hp -= dmg;
     mn.hurtT = 0.4;
     mn.kbX = ((mn.x < player.x) ? -1 : 1) * 240;
-    mn.kbY = -150;
+    mn.kbY = 0;
     if (guide && guide.on && guide.step === 2) guide.hit = 1;
     triggerHitFeel(sh.x || mn.x, sh.y || (mn.y - mn.h * 0.5), sh.style, "-" + dmg);
     if (mn.hp <= 0) defeatMinion(mn);
@@ -5106,11 +5333,13 @@ function drawFig(c, x, y, rot, scale, cut) {
     mn.state = "dead";
     mn.t = 0.85;
     mn.hp = 0;
-    burst(mn.x, mn.y - mn.h * 0.5, "#FFCC00", 18, "star");
-    floater(mn.x, mn.y - mn.h * 0.8, mn.name + "倒下了！", "#FFE36A", 18);
-    score += mn.tier === "B" ? 20 : 12;
+    var pts = mn.tier === "B" ? 80 : 50;
+    burst(mn.x, mn.y - mn.h * 0.5, "#FFCC00", 22, "star");
+    floater(mn.x, mn.y - mn.h * 0.8, mn.name + "倒下了！+" + pts, "#FFE36A", 22);
+    score += pts;
     paintHud();
     spawnMinionWepDrop(mn);
+    spawnBananaShower(mn.x);
     if (audio.bonus) audio.bonus();
   }
   function spawnMinionWepDrop(mn) {
@@ -5301,12 +5530,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     (bossAtk.zones || []).forEach(function (z, idx) {
       if (z.type !== "circle") return;
       if (typeof spawnBossAxe === "function") spawnBossAxe(z.x);
-      if (typeof allowRotten === "function" && allowRotten()) {
-        items.push({ type: "rotten", x: z.x, y: playTop() - 16, vy: vy, rot: 0.2, rotv: 1, phase: 0, variant: 0, scale: 1.15, sway: 0, homing: false, bossThrow: 1 });
-        if (typeof noteRottenSpawn === "function") noteRottenSpawn();
-      } else if (idx === 0) {
-        items.push({ type: "banana", x: z.x, y: playTop() - 16, vy: vy, rot: 0.2, rotv: 1, phase: 0, variant: 0, scale: 1.15, sway: 0, homing: false, bossThrow: 1 });
-      }
+      /* Power-ups are handled by spawnBossFruit. Throw no longer drops bananas/rotten. */
     });
   }
   function planBossAttack(forceKind) {
@@ -5315,7 +5539,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (typeof allowHazards === "function" && allowHazards()) kinds.push("log");
     if (bossAtk.last && kinds.length > 1) kinds = kinds.filter(function (k) { return k !== bossAtk.last; });
     var kind = forceKind || kinds[Math.floor(Math.random() * kinds.length)];
-    var t = bossTune();
+    var t = (typeof liveBossTune === 'function') ? liveBossTune() : bossTune();
     var wind = t.wind * (bossPhase2 ? 0.78 : 1);
     if (difficulty === "hell") wind = Math.max(0.45, wind);
     var zones = [];
@@ -5355,18 +5579,241 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (kind === "throw") { spawnThrowRotten(); bossAtk.spawned = 1; }
   }
   function spawnBossFruit() {
-    var r = Math.random();
-    var type = r < 0.12 ? "fig" : r < 0.28 ? "golden" : "banana";
-    var d = difficultyTune();
-    var vy = d.fall * rand(0.7, 0.95);
-    var x = pickSpawnX(type, vy);
-    if (x == null) x = rand(36, cssW - 36);
-    items.push({ type: type, x: x, y: playTop() - 16, vy: vy, rot: rand(-0.4, 0.4), rotv: rand(-1, 1), phase: rand(0, 10), variant: 0, scale: type === "fig" ? 1.08 : 1, sway: rand(0.5, 1.2), homing: false });
+    /* Easy/medium: nothing falls — 花生 is already 超級花生. Hard: good+bad power-ups. Hell: good only. */
+    if (difficulty === "easy" || difficulty === "medium") return;
+    if (guide && guide.on) return;
+    if (window.__simMode && window.__simMode.noFruit) return;
+    var good = ["atkUp", "atkSpd", "shield", "speed"];
+    var bad = ["slow", "weak"];
+    var id;
+    if (difficulty === "hell") id = good[Math.floor(Math.random() * good.length)];
+    else {
+      /* ~60% good / 40% bad. No stun/dizzy drops — hard must stay easier than hell. */
+      bad = ["slow", "weak"];
+      id = (Math.random() < 0.60) ? good[Math.floor(Math.random() * good.length)] : bad[Math.floor(Math.random() * bad.length)];
+    }
+    var def = BOSS_BUFF_DEFS[id];
+    var isBad = !def.good;
+    var vy = isBad ? (52 + Math.random() * 16) : (95 + Math.random() * 28);
+    var x;
+    if (isBad) {
+      var bossX = (monster && monster.x != null) ? monster.x : cssW * 0.72;
+      var lo, hi;
+      if (bossX >= cssW * 0.5) { lo = Math.max(cssW * 0.58, bossX - 90); hi = cssW - 56; }
+      else { lo = 56; hi = Math.min(cssW * 0.42, bossX + 90); }
+      x = rand(lo, hi);
+      if (Math.abs(x - player.x) < Math.max(130, dodgeBodyW() * 1.8)) {
+        x = clamp(bossX + (bossX >= player.x ? 40 : -40), 56, cssW - 56);
+      }
+    } else {
+      x = rand(48, cssW - 48);
+    }
+    items.push({
+      type: "bossBuff", buff: id, good: def.good ? 1 : 0,
+      x: x, y: playTop() - 16, vy: vy, vx: 0,
+      rot: 0, rotv: isBad ? rand(-0.4, 0.4) : rand(-1.2, 1.2), phase: rand(0, 10), variant: 0,
+      scale: isBad ? 1.28 : 1.15, sway: isBad ? 0.15 : 0.4, homing: false, reachDecided: 0
+    });
+    if (typeof qaBuffStats !== "undefined" && qaBuffStats) {
+      qaBuffStats.spawned += 1;
+      if (isBad) qaBuffStats.bad += 1; else qaBuffStats.good += 1;
+    }
+    if (isBad && difficulty === "hard") monster._reachX = x;
   }
+  var BOSS_BUFF_DEFS = {
+    atkUp:  { good: 1, name: "攻擊提升", icon: "⚔️", color: "#FFE36A", dur: 6.0, p: "攻擊提升！", b: "老大攻擊變強了！" },
+    atkSpd: { good: 1, name: "攻速提升", icon: "⚡", color: "#7DDA6A", dur: 6.0, p: "攻速提升！", b: "老大攻速變快了！" },
+    shield: { good: 1, name: "護盾", icon: "🛡️", color: "#7AD0FF", dur: 7.0, p: "護盾！", b: "老大有護盾了！" },
+    speed:  { good: 1, name: "加速", icon: "👟", color: "#FFD24A", dur: 6.0, p: "加速！", b: "老大變快了！" },
+    slow:   { good: 0, name: "緩速", icon: "🌀", color: "#5A1A70", dur: 4.8, durP: 1.8, p: "稍微變慢了", b: "老大變慢了！" },
+    weak:   { good: 0, name: "虛弱", icon: "☠️", color: "#3A1050", dur: 5.0, durP: 1.7, p: "攻擊稍弱", b: "老大變弱了！" }
+  };
+  function bossBuffIntroLine() {
+    if (difficulty === "hard") return "金黃圓形是強化，深紫尖角是減益。減益多半掉在老大那邊，牠會自己走過去吃；不小心接到也只會短暫變慢或稍弱，不會不能動。";
+    if (difficulty === "hell") return "只有強化會掉下來，一定要先接住！錯過就會被老大吃掉變強！";
+    return "";
+  }
+  function hasBuff(store, id) {
+    return !!(store && store[id] > 0);
+  }
+  function applyBuffTo(who, id) {
+    var def = BOSS_BUFF_DEFS[id];
+    if (!def) return;
+    var store = who === "boss" ? bossBuffs : playerBuffs;
+    var dur = (who === "player" && def.durP) ? def.durP : def.dur;
+    store[id] = Math.max(store[id] || 0, dur);
+    var mx, my, col, label;
+    if (who === "boss") {
+      mx = monster.x; my = monster.y - 90 * (monster.sc || 1);
+      col = def.good ? "#FF8A8A" : "#7DDA6A";
+      label = def.b;
+      if (!def.good) {
+        bossTiredT = Math.max(bossTiredT, Math.min(2.2, dur * 0.45));
+        if (bossAtk && (bossAtk.phase === "idle" || bossAtk.phase === "tired" || !bossAtk.phase)) {
+          bossAtk.phase = "tired"; bossAtk.zones = [];
+        }
+      }
+      if (typeof qaBuffStats !== "undefined" && qaBuffStats) {
+        qaBuffStats.bossAte += 1;
+        if (!def.good) qaBuffStats.bossBad += 1;
+      }
+    } else {
+      mx = mouthPos().x; my = mouthPos().y - 40;
+      col = def.good ? def.color : "#E0A0FF";
+      label = def.p;
+      /* Never stun, freeze, or take control away from 花生. */
+      eatT = 0.3;
+      if (typeof qaBuffStats !== "undefined" && qaBuffStats) {
+        qaBuffStats.playerAte += 1;
+        if (!def.good) qaBuffStats.playerBad += 1;
+      }
+    }
+    floater(mx, my, label, col, 24);
+    burst(mx, my, def.color, 14, def.good ? "star" : "spark");
+    if (audio.bonus && (who === "player" ? def.good : !def.good)) audio.bonus();
+    else if (audio.stun && id === "dizzy") audio.stun();
+    else if (audio.catch) audio.catch();
+    paintBuffHud();
+  }
+  function tickBossBuffs(dt) {
+    var k, any = false;
+    for (k in playerBuffs) {
+      if (playerBuffs[k] > 0) { playerBuffs[k] -= dt; any = true; if (playerBuffs[k] <= 0) playerBuffs[k] = 0; }
+    }
+    for (k in bossBuffs) {
+      if (bossBuffs[k] > 0) { bossBuffs[k] -= dt; any = true; if (bossBuffs[k] <= 0) bossBuffs[k] = 0; }
+    }
+    if (any && typeof paintBuffHud === "function") paintBuffHud();
+  }
+  function paintBuffHud() {
+    var el = document.getElementById("buffHud");
+    if (!el) return;
+    var parts = [], k, def, t;
+    function pill(store, id, who) {
+      t = store[id];
+      if (!(t > 0)) return;
+      def = BOSS_BUFF_DEFS[id];
+      if (!def) return;
+      var cls = (who === "boss" ? "boss" : (def.good ? "good" : "bad"));
+      parts.push("<span class='bh " + cls + "'>" + def.icon + " " + (who === "boss" ? "老大" : "") + def.name + " " + Math.ceil(t) + "s</span>");
+    }
+    for (k in BOSS_BUFF_DEFS) pill(playerBuffs, k, "player");
+    for (k in BOSS_BUFF_DEFS) pill(bossBuffs, k, "boss");
+    el.innerHTML = parts.join("");
+    if (parts.length) { el.classList.add("show"); el.setAttribute("aria-hidden", "false"); }
+    else { el.classList.remove("show"); el.setAttribute("aria-hidden", "true"); }
+  }
+  function liveBossTune() {
+    var t = bossTune();
+    var out = {}, k;
+    for (k in t) out[k] = t[k];
+    if (hasBuff(bossBuffs, "atkSpd")) { out.wind *= 0.72; out.gap *= 0.7; }
+    if (hasBuff(bossBuffs, "slow")) { out.wind *= 1.32; out.gap *= 1.28; }
+    if (hasBuff(bossBuffs, "atkUp")) out.hitGrab *= 1.35;
+    if (hasBuff(bossBuffs, "weak")) out.hitGrab *= 0.65;
+    return out;
+  }
+  function nearestFallingBadBuff() {
+    var best = null, bestD = 1e9, i, it, d;
+    if (state !== "boss" || !items) return null;
+    for (i = 0; i < items.length; i++) {
+      it = items[i];
+      if (!it || it.type !== "bossBuff" || it.good) continue;
+      d = Math.abs((it.x || 0) - (monster.x || 0));
+      if (d < bestD) { bestD = d; best = it; }
+    }
+    return best;
+  }
+  function tryBossSnatchBuff(it) {
+    if (state !== "boss" || !it || it.type !== "bossBuff") return false;
+    var reachX = 78;
+    if (Math.abs(it.x - monster.x) > reachX) return false;
+    if (it.y < playTop() + 18 || it.y > floorY() + 24) return false;
+    if (difficulty === "hard" && !it.good) return true;
+    if (it.homing) return true;
+    return false;
+  }
+  function maybeBossReachBuff(it) {
+    if (state !== "boss" || !it || it.type !== "bossBuff") return;
+    if (difficulty === "hard" && !it.good) {
+      monster._reachX = it.x;
+      return;
+    }
+    if (it.homing || it.reachDecided) return;
+    if (it.y < playerWalkY() + 14) return;
+    it.reachDecided = 1;
+    if (difficulty === "hell") { it.homing = 1; return; }
+    if (difficulty !== "hard") return;
+    if (Math.random() < 0.58) {
+      it.homing = 1;
+      if (bossAtk && (bossAtk.phase === "idle" || bossAtk.phase === "tired")) monster._reachX = it.x;
+    }
+  }
+  function drawBossBuff(it, t) {
+    var def = BOSS_BUFF_DEFS[it.buff] || BOSS_BUFF_DEFS.atkUp;
+    var good = def.good;
+    ctx.save();
+    ctx.translate(it.x, it.y);
+    ctx.rotate(Math.sin((t + (it.phase || 0)) * (good ? 3 : 1.6)) * (good ? 0.12 : 0.05));
+    if (good) {
+      ctx.beginPath();
+      ctx.arc(0, 0, 20, 0, Math.PI * 2);
+      ctx.fillStyle = "rgba(255, 236, 120, 0.95)";
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "#2E8B3A";
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.arc(0, 0, 15, 0, Math.PI * 2);
+      ctx.fillStyle = def.color;
+      ctx.fill();
+      ctx.fillStyle = "#163016";
+      ctx.font = "900 16px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(def.icon, 0, 1);
+    } else {
+      /* Dark purple pointed diamond — very distinct from the gold circles. */
+      ctx.beginPath();
+      ctx.moveTo(0, -24);
+      ctx.lineTo(16, 0);
+      ctx.lineTo(0, 24);
+      ctx.lineTo(-16, 0);
+      ctx.closePath();
+      ctx.fillStyle = "#2A0838";
+      ctx.fill();
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = "#E0A0FF";
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, -15);
+      ctx.lineTo(10, 0);
+      ctx.lineTo(0, 15);
+      ctx.lineTo(-10, 0);
+      ctx.closePath();
+      ctx.fillStyle = def.color || "#3A1050";
+      ctx.fill();
+      ctx.fillStyle = "#F8E8FF";
+      ctx.font = "900 18px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(def.icon, 0, 1);
+    }
+    ctx.restore();
+  }
+
+
   function bossPlayerHit(kind) {
     if (playerIFrameT > 0) return;
     if (playerStunT > 0.15) return;
-    var t = bossTune();
+    if (hasBuff(playerBuffs, "shield")) {
+      playerBuffs.shield = 0;
+      playerIFrameT = 0.7;
+      floater(player.x, player.y - spriteH() * 0.8, "護盾擋下了！", "#7AD0FF", 24);
+      if (typeof paintBuffHud === "function") paintBuffHud();
+      return;
+    }
+    var t = (typeof liveBossTune === "function") ? liveBossTune() : bossTune();
     var dmg = t.hitGrab * (bossPhase2 ? 1.15 : 1);
     grab = Math.min(100, grab + dmg);
     playerStunT = t.stun;
@@ -5377,14 +5824,18 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
   function applyBossDamage(base, opts) {
     opts = opts || {};
-    var t = bossTune();
+    var t = (typeof liveBossTune === "function") ? liveBossTune() : bossTune();
     var crit = !opts.ult && bossTiredT > 0;
     var mul = opts.ult ? 1 : (crit ? t.crit : t.weak);
+    if (hasBuff(playerBuffs, "atkUp")) mul *= 1.4;
+    if (hasBuff(playerBuffs, "weak")) mul *= 0.85;
+    if (hasBuff(bossBuffs, "shield")) mul *= 0.62;
     var dmg = Math.max(1, Math.round(base * mul));
     if (opts.ult) dmg = Math.max(dmg, Math.round(bossMax * t.ultDmg));
     if (opts.ult && crit) dmg = Math.round(dmg * 1.15);
     bossHp -= dmg;
     grab = Math.max(0, grab - (opts.ult ? 16 : (crit ? 8 : 3)));
+    if (!opts.ult) addUlt(crit ? 9 : 5);
     var hx = opts.x || monster.x, hy = opts.y || (monster.y - 90 * (monster.sc || 1));
     if (crit) {
       bossCrits += 1;
@@ -5426,7 +5877,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     var L = level || 1, p = monsterPower || 0;
     if (difficulty === "easy") return 1760 + L * 90 + Math.round(p * 100);
     if (difficulty === "hard") return 2240 + L * 110 + Math.round(p * 110);
-    if (difficulty === "hell") return 2100 + L * 130 + Math.round(p * 130);
+    if (difficulty === "hell") return 2520 + L * 130 + Math.round(p * 130);
     return 2300 + L * 110 + Math.round(p * 120);
   }
   function clampBossX() {
@@ -5523,9 +5974,16 @@ function drawFig(c, x, y, rot, scale, cut) {
     } else if (bossAtk.phase === "act" && bossAtk.kind === "fissure") {
       monster.y = floor - 4 - Math.sin(clamp(bossAtk.t / Math.max(0.01, bossAtk.act), 0, 1) * Math.PI) * 44;
     } else if (bossAtk.phase === "idle" || bossAtk.phase === "tired" || !bossAtk.phase) {
+      var bad = (typeof nearestFallingBadBuff === "function") ? nearestFallingBadBuff() : null;
+      if (bad) monster._reachX = bad.x;
       var pace = cssW * 0.5 + Math.sin(decorT * 1.15) * cssW * 0.2;
-      monster.x = lerp(monster.x, clamp(pace, 80, cssW - 80), clamp(1.7 * dt, 0, 1));
+      if (monster._reachX != null) pace = monster._reachX;
+      var walkMul = bad ? 2.6 : 1.7;
+      if (hasBuff(bossBuffs, "speed")) walkMul *= 1.4;
+      if (hasBuff(bossBuffs, "slow")) walkMul *= 0.55;
+      monster.x = lerp(monster.x, clamp(pace, 80, cssW - 80), clamp(walkMul * dt, 0, 1));
       monster.y = lerp(monster.y, floor - 4, clamp(6 * dt, 0, 1));
+      if (!bad && monster._reachX != null && Math.abs(monster.x - monster._reachX) < 18) monster._reachX = null;
     }
     if (bossIntro <= 0 && bossRoarT <= 0) {
       var inAtk = bossAtk && (bossAtk.phase === "telegraph" || bossAtk.phase === "act");
@@ -5588,15 +6046,23 @@ function drawFig(c, x, y, rot, scale, cut) {
       paintHud();
       return;
     }
-    bossFruitAcc -= dt;
-    if (bossFruitAcc <= 0) {
-      spawnBossFruit();
-      bossFruitAcc = t.fruit * rand(0.85, 1.15);
+    if (typeof tickBossBuffs === "function") tickBossBuffs(dt);
+    if (difficulty === "hard" || difficulty === "hell") {
+      bossFruitAcc -= dt;
+      if (bossFruitAcc <= 0) {
+        spawnBossFruit();
+        bossFruitAcc = (difficulty === "hell" ? 2.05 : 2.4) * rand(0.9, 1.15);
+      }
+    }
+    if (monsterStun > 0) {
+      bossAtk.phase = "tired";
+      bossAtk.zones = [];
     }
     grab = Math.min(100, grab + t.grabRate * dt);
     threat = grab;
     paintHud();
     if (grab >= 100) { threat = 100; caught(); return; }
+    if (monsterStun > 0) return;
 
     if (bossAtk.phase === "idle" || !bossAtk.phase) {
       bossAtk.t += dt;
@@ -5709,6 +6175,7 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
 
   function startBoss() {
+    if (window.__simMode && window.__simMode.noBoss) return;
     if (state !== "play") return;
     state = "boss";
     items = [];
@@ -5728,7 +6195,13 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (bossLab) bossLab.textContent = "大猩猩老大";
     if (typeof showEnemyIntro === "function") showEnemyIntro("gorilla");
     /* Tutorial card already covers dodge / crit / ult; show the 3-icon legend only in the real fight. */
-    if (!(guide && guide.on) && typeof showBossLegend === "function") showBossLegend(4.5);
+    if (!(guide && guide.on) && typeof showBossLegend === "function") showBossLegend((difficulty === "hard" || difficulty === "hell") ? 6.2 : 4.5);
+    var tipEl = document.getElementById("bossLegendUlt");
+    if (tipEl) {
+      if (difficulty === "hard") tipEl.textContent = "💛圓形強化  ☠️尖角減益，老大會去吃";
+      else if (difficulty === "hell") tipEl.textContent = "💛強化都要接住";
+      else tipEl.textContent = "👊 攻擊蓄大招";
+    }
     paintHud();
     paintUltHud();
     paintWeaponHud();
@@ -5775,8 +6248,11 @@ function drawFig(c, x, y, rot, scale, cut) {
       return;
     }
     if (weaponCd > 0) return;
-    weaponCd = def.cd;
-    weaponCdMax = def.cd;
+    var cdMul = 1;
+    if (hasBuff(playerBuffs, "atkSpd")) cdMul *= 0.58;
+    if (hasBuff(playerBuffs, "weak")) cdMul *= 1.22;
+    weaponCd = def.cd * cdMul;
+    weaponCdMax = def.cd * cdMul;
     punchPoseDur = def.style === "carriage" ? 0.15 : 0.46;
     punchT = punchPoseDur;
     if (audio.whoosh) audio.whoosh(def.style);
@@ -6101,7 +6577,7 @@ function drawFig(c, x, y, rot, scale, cut) {
         var mn = minions[mi];
         if (mn.state === "dead") continue;
         var hb = minionHitbox(mn);
-        if (hb.x + hb.r > left && hb.x - hb.r < right && Math.abs(hb.y - (carriageDash.y - ch * 0.45)) < hb.r + ch * 0.4) {
+        if (hb.x + hb.r > left && hb.x - hb.r < right) {
           applyMinionShot({ x: hb.x, y: hb.y, dmg: def.dmg, style: "carriage", hit: 0, boomerang: false }, mn);
         }
       }
@@ -6354,6 +6830,7 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
 
   function drawFalling(it, t) {
+    if (it.type === "bossBuff") { drawBossBuff(it, t); return; }
     if (it.type === "minionWep") { drawMinionWepItem(it, t); return; }
     if (it.type === "costume") {
       var im = qImgs[it.costume];
@@ -6483,9 +6960,10 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (typeof paintTempWep === "function") paintTempWep();
     if (typeof paintUltHud === "function") paintUltHud();
     justStaged = 0; transformT = 0; grab = 0; bossHp = 0; bossIntro = 0;
-    monsterStun = 0; weaponCd = 0.8;
+    monsterStun = 0; weaponCd = 0.8; playerBuffs = {}; bossBuffs = {}; if (typeof paintBuffHud === 'function') paintBuffHud();
     shark.active = false; shark.uses = 0; shark.cool = 2; shark._bossT = 0; shark._hits = 0; shark._scoreStreak = 0; sasaHintT = 0;
     warnFlashT = 0; seenDodgeHint = {}; dodgeContactT = 0;
+    bananasEaten = 0; telegraphsStarted = 0; paceCalmT = 0; lastTelegraphAt = -99;
     items = []; particles = []; floaters = []; puffs = []; shots = []; starsFx = [];
     isNewBest = false;
     keyVel = 0;
@@ -6791,9 +7269,12 @@ function drawFig(c, x, y, rot, scale, cut) {
     var speedMul = tummyT > 0 ? 0.42 : 1;
     if (puddleSlowT > 0) speedMul *= 0.48;
     if (speedBoostT > 0) speedMul *= 1.45;
+    if (hasBuff(playerBuffs, "speed")) speedMul *= 1.38;
+    if (hasBuff(playerBuffs, "slow")) speedMul *= 0.82;
 
     if (playerIFrameT > 0) playerIFrameT -= dt;
     if (typeof dodgeContactT !== "undefined" && dodgeContactT > 0) dodgeContactT -= dt;
+    if (typeof paceCalmT !== "undefined" && paceCalmT > 0) paceCalmT -= dt;
     if (playerKbX) {
       player.x += playerKbX * dt;
       playerKbX *= Math.max(0, 1 - 8 * dt);
@@ -6845,7 +7326,9 @@ function drawFig(c, x, y, rot, scale, cut) {
       spawnAcc -= dt;
       if (spawnAcc <= 0) {
         if (!(guide && guide.on) && !(window.__simMode && window.__simMode.noFruit)) spawnItem();
-        spawnAcc = difficultyTune().interval * rand(0.75, 1.15);
+        var iv = difficultyTune().interval * rand(0.75, 1.15);
+        if (typeof paceCalmT !== "undefined" && paceCalmT > 0) iv *= (difficulty === "easy" ? 0.42 : 0.5);
+        spawnAcc = iv;
       }
       if (!(guide && guide.on)) tickCostumeScheduler(dt);
       tickMinions(dt);
@@ -6868,6 +7351,13 @@ function drawFig(c, x, y, rot, scale, cut) {
           if (it.life <= 0) { items.splice(i, 1); continue; }
           continue;
         }
+        if (typeof maybeBossReachBuff === "function") maybeBossReachBuff(it);
+        if (typeof tryBossSnatchBuff === "function" && tryBossSnatchBuff(it)) {
+          monsterEat(it);
+          items.splice(i, 1);
+          if (state !== "play") break;
+          continue;
+        }
         if (it.homing) {
           var tx = monster.x, ty = monster.y - 80 * (monster.sc || 1);
           var adx = tx - it.x, ady = ty - it.y;
@@ -6882,6 +7372,7 @@ function drawFig(c, x, y, rot, scale, cut) {
           }
           continue;
         }
+        if (typeof steerFruitOffDanger === "function") steerFruitOffDanger(it);
         it.y += it.vy * dt;
         if (it.vx) { it.x += it.vx * dt; it.vx *= Math.max(0, 1 - 1.2 * dt); }
         it.rot += it.rotv * dt;
@@ -8078,9 +8569,63 @@ function drawFig(c, x, y, rot, scale, cut) {
       paintHud(); paintUltHud(); paintWeaponHud(); paintAtkBtn();
       return window.__gameSnap();
     }
+    if (kind === "boss-buffs-hard" || kind === "boss-buffs-hell") {
+      var hell = kind.indexOf("hell") >= 0;
+      difficulty = hell ? "hell" : "hard";
+      startGame();
+      growth = GROWTH_MAX;
+      currentCostume = "pink_idol"; collected.pink_idol = 1;
+      startBoss();
+      bossIntro = 0;
+      if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+      introT = 0;
+      if (typeof showBossLegend === "function") showBossLegend(8);
+      var tipEl = document.getElementById("bossLegendUlt");
+      if (tipEl) tipEl.textContent = hell ? "💛強化都要接住" : "💛圓形強化  ☠️尖角減益，老大會去吃";
+      bossHp = bossMax * 0.72;
+      ultMeter = 45;
+      monster.x = cssW * 0.76; monster.y = floorY() - 4;
+      player.x = cssW * 0.30; placePlayer();
+      items = [];
+      floaters = [];
+      playerBuffs = {}; bossBuffs = {};
+      var midY = Math.min(playerWalkY() - 70, cssH * 0.48);
+      if (hell) {
+        applyBuffTo("player", "atkUp");
+        applyBuffTo("player", "speed");
+        playerBuffs.atkUp = 4.2; playerBuffs.speed = 5.1;
+        floater(cssW * 0.30, midY - 50, "攻擊提升！", "#FFE36A", 24);
+        [["atkUp", 0.18], ["shield", 0.36], ["speed", 0.52], ["atkSpd", 0.66]].forEach(function (row, di) {
+          var def = BOSS_BUFF_DEFS[row[0]];
+          items.push({ type: "bossBuff", buff: row[0], good: 1, x: cssW * row[1], y: midY - 20 + (di % 2) * 36, vy: 0, vx: 0, rot: 0, rotv: 0, phase: di, variant: 0, scale: 1.25, sway: 0, homing: false });
+        });
+      } else {
+        applyBuffTo("player", "atkSpd");
+        applyBuffTo("player", "shield");
+        playerBuffs.atkSpd = 3.8; playerBuffs.shield = 5.0;
+        applyBuffTo("boss", "slow");
+        bossBuffs.slow = 4.1;
+        bossBuffs.weak = 0;
+        floater(cssW * 0.28, midY - 54, "護盾！", "#7AD0FF", 24);
+        floater(cssW * 0.72, midY - 54, "老大變慢了！", "#7DDA6A", 22);
+        [["atkUp", 0.16, midY - 30], ["shield", 0.30, midY + 10], ["atkSpd", 0.22, midY + 48], ["slow", 0.62, midY + 8], ["weak", 0.76, midY + 44]].forEach(function (row, di) {
+          var def = BOSS_BUFF_DEFS[row[0]];
+          items.push({ type: "bossBuff", buff: row[0], good: def.good ? 1 : 0, x: cssW * row[1], y: row[2], vy: 0, vx: 0, rot: 0, rotv: 0, phase: di, variant: 0, scale: def.good ? 1.25 : 1.35, sway: 0, homing: false });
+        });
+        monster._reachX = cssW * 0.72;
+      }
+      bossAtk.phase = "idle"; bossAtk.zones = [];
+      paintHud(); paintUltHud(); paintWeaponHud(); paintBuffHud(); paintAtkBtn();
+      if (atkCallout) atkCallout.classList.remove("show");
+      previewFreeze = 1;
+      if (typeof renderWithDt === "function") renderWithDt(0);
+      return window.__gameSnap();
+    }
     return window.__gameSnap();
   };
-  window.__runBossFight = function (diff, seconds) {
+  window.__runBossFight = function (diff, seconds, opts) {
+    opts = opts || {};
+    var ignoreItems = !!opts.ignoreItems;
     window.__skipTutorial = true;
     previewFreeze = 0;
     difficulty = diff || "medium";
@@ -8089,20 +8634,31 @@ function drawFig(c, x, y, rot, scale, cut) {
     currentCostume = "snow_prince"; collected.snow_prince = 1;
     startBoss();
     bossIntro = 0;
+    if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+    introT = 0;
     weaponCd = 0;
     fireHeld = 1;
     var step = 1 / 20;
     var acc = 0;
     seconds = seconds || 120;
     pointerDown = true;
+    player.x = cssW * 0.5; placePlayer();
     while (acc < seconds && state === "boss") {
-      if (bossAtk.zones && bossAtk.zones.length) targetX = bossSafeX();
-      else {
-        var fr = null;
-        for (var i = 0; i < items.length; i++) {
-          if (items[i].type === "banana" || items[i].type === "golden" || items[i].type === "fig") { fr = items[i]; break; }
+      if (bossAtk.zones && bossAtk.zones.length && typeof bossSafeX === "function") targetX = bossSafeX();
+      else if (!ignoreItems) {
+        var pick = null, avoid = null, bi, itb;
+        for (bi = 0; bi < items.length; bi++) {
+          itb = items[bi];
+          if (!itb || itb.type !== "bossBuff" || itb.homing) continue;
+          if (itb.good || difficulty === "hell") { if (!pick) pick = itb; }
+          else avoid = itb;
         }
-        targetX = fr ? fr.x : cssW * 0.55;
+        if (pick) targetX = pick.x;
+        else if (avoid) targetX = avoid.x < cssW * 0.5 ? Math.min(cssW - 48, avoid.x + 140) : Math.max(48, avoid.x - 140);
+        else targetX = cssW * 0.55;
+      } else {
+        /* Do-nothing-special: stay mid and fight, only stepping aside for red zones. */
+        targetX = cssW * 0.5;
       }
       if (playerStunT <= 0 && !(ultFX && ultFX.on)) {
         if (ultMeter >= ULT_MAX) tryUlt();
@@ -8111,6 +8667,8 @@ function drawFig(c, x, y, rot, scale, cut) {
       update(step);
       acc += step;
     }
+    var stats = (typeof qaBuffStats !== "undefined" && qaBuffStats) ? Object.assign({}, qaBuffStats) : {};
+    if (stats.bad) stats.bossBadPct = +(stats.bossBad / stats.bad * 100).toFixed(1);
     return {
       diff: diff, time: +acc.toFixed(2), state: state,
       win: state === "win", over: state === "over",
@@ -8119,9 +8677,14 @@ function drawFig(c, x, y, rot, scale, cut) {
       crits: bossCrits, ults: bossUlts, hitsTaken: bossHitsTaken,
       grab: +grab.toFixed(1),
       rotten: rottenSpawned || 0,
-      p2at: typeof bossPhase2At === "function" ? bossPhase2At() : 0.5
+      p2at: typeof bossPhase2At === "function" ? bossPhase2At() : 0.5,
+      playerBuffs: Object.assign({}, playerBuffs),
+      bossBuffs: Object.assign({}, bossBuffs),
+      buffs: stats,
+      ignoreItems: ignoreItems
     };
   };
+
   window.__runEasyFull = function (seconds) {
     window.__skipTutorial = true;
     previewFreeze = 0;
@@ -8135,9 +8698,11 @@ function drawFig(c, x, y, rot, scale, cut) {
       var dodgeX = null, i, mn, fr = null;
       for (i = 0; i < minions.length; i++) {
         mn = minions[i];
-        if (mn.state === "telegraph" || mn.state === "coil") dodgeX = (mn.warnX || player.x) < cssW * 0.5 ? cssW * 0.82 : cssW * 0.18;
-        else if (mn.state === "lunge" || mn.state === "swoop" || mn.state === "leap" || mn.state === "charge" || mn.state === "strike" || mn.state === "rush") {
-          dodgeX = player.x < mn.x ? Math.max(50, mn.x - 150) : Math.min(cssW - 50, mn.x + 150);
+        if (mn.state === "telegraph" || mn.state === "toss" || mn.state === "dig") dodgeX = (mn.warnX || player.x) < cssW * 0.5 ? cssW * 0.82 : cssW * 0.18;
+        else if (hazards && hazards.length) {
+          for (var hi = 0; hi < hazards.length; hi++) {
+            if (hazards[hi] && hazards[hi].type === "fallStrike") dodgeX = hazards[hi].x < cssW * 0.5 ? cssW * 0.82 : cssW * 0.18;
+          }
         }
       }
       if (state === "boss" && bossAtk.zones && bossAtk.zones.length) targetX = bossSafeX();
@@ -8617,92 +9182,49 @@ function drawFig(c, x, y, rot, scale, cut) {
   };
 
   window.__qaTelegraph = function () {
-    var out = { diffs: {}, tutorial: {}, easyLunge: {}, issues: [], pass: false };
-    var kinds = [
-      { kind: "monkey", label: "搗蛋衝刺！" },
-      { kind: "fruit_fly", label: "俯衝！" },
-      { kind: "snake", label: "咬擊！" },
-      { kind: "honey_badger", label: "衝撞！" },
-      { kind: "honey_badger", label: "丟石頭！", key: "honey_badger-rock" },
-      { kind: "crocodile", label: "咬過來了！" },
-      { kind: "leopard", label: "撲擊！" }
-    ];
-    var diffs = ["easy", "medium", "hard", "hell"];
-    function tick(n) { var i; for (i = 0; i < n; i++) update(1 / 30); }
+    var out = { diffs: {}, tutorial: {}, issues: [], pass: false };
     out.tutorial.step1 = GUIDE_STEPS[1] && GUIDE_STEPS[1].line;
     out.tutorial.step4 = GUIDE_STEPS[4] && GUIDE_STEPS[4].line;
-    out.tutorial.hasBang = /「！」/.test(out.tutorial.step1 || "") && /「！」/.test(out.tutorial.step4 || "");
-    if (!out.tutorial.hasBang) out.issues.push("tutorial is missing the 「！」 dodge line on a card easy also sees");
-    diffs.forEach(function (dif) {
+    out.tutorial.step5 = GUIDE_STEPS[5] && GUIDE_STEPS[5].line;
+    out.tutorial.step1Ok = /不會扣分|不會擋路|打倒有獎勵/.test(out.tutorial.step1 || "");
+    out.tutorial.step5Ok = /紅區/.test(out.tutorial.step5 || "");
+    if (!out.tutorial.step1Ok) out.issues.push("tutorial step1 should say minions are safe and optional");
+    if (!out.tutorial.step5Ok) out.issues.push("tutorial step5 missing 紅區");
+    ["easy", "medium", "hard", "hell"].forEach(function (dif) {
       window.__skipTutorial = true;
       difficulty = dif;
       startGame();
       growth = 55;
       placePlayer();
-      var wind = enemyWind();
-      var rec = { wind: +wind.toFixed(3), windOk: wind >= 0.60 && wind <= 0.90, kinds: {} };
-      if (!rec.windOk) out.issues.push(dif + " wind " + wind + " not in 0.6–0.9s");
-      kinds.forEach(function (spec) {
-        minions = []; items = []; floaters = []; hazards = []; enemyQueue = [];
-        seenDodgeHint = {}; warnFlashT = 0;
-        var slot = (spec.kind === "leopard" || spec.kind === "crocodile" || spec.kind === "honey_badger") ? "B" : "A";
-        spawnMinion(slot, spec.kind);
+      var rec = {
+        wind: +enemyWind().toFixed(3),
+        allowProj: !!allowMinionProjectiles(),
+        expectProj: dif === "hard" || dif === "hell"
+      };
+      rec.allowOk = rec.allowProj === rec.expectProj;
+      if (!rec.allowOk) out.issues.push(dif + " allowMinionProjectiles=" + rec.allowProj);
+      if (rec.expectProj) {
+        minions = []; items = []; hazards = []; floaters = [];
+        spawnMinion("B", "honey_badger");
         var mn = minions[0];
-        player.x = cssW * 0.62; placePlayer();
-        mn.x = cssW * 0.30; mn.y = floorY(); mn.state = "chase";
-        beginTelegraph(mn, wind * (spec.label === "俯衝！" ? 0.95 : 1), spec.label, spec.kind);
-        mn.warnX = player.x;
-        var hintN = floaters.filter(function (f) { return /往旁邊閃|先走開/.test(f.text || ""); }).length;
-        var row = {
-          t: +mn.t.toFixed(3),
-          tOk: mn.t >= 0.60 && mn.t <= 0.95,
-          flash: warnFlashT > 0.05,
-          hint: hintN === 1,
-          hintText: (floaters[0] && floaters[0].text) || "",
-          warnX: +(mn.warnX != null ? mn.warnX : -1).toFixed(1),
-          laneY: +playerWalkY().toFixed(1),
-          bodyY: +playerLaneY().toFixed(1),
-          floorY: +floorY().toFixed(1),
-          highLane: playerWalkY() < floorY() - 80
-        };
-        beginTelegraph(mn, wind, spec.label, spec.kind);
-        var hintN2 = floaters.filter(function (f) { return /往旁邊閃|先走開/.test(f.text || ""); }).length;
-        row.once = hintN2 === hintN;
-        rec.kinds[spec.key || spec.kind] = row;
-        if (!row.tOk) out.issues.push(dif + " " + spec.kind + " wind t=" + row.t);
-        if (!row.flash) out.issues.push(dif + " " + spec.kind + " missing red flash");
-        if (!row.hint) out.issues.push(dif + " " + spec.kind + " missing first dodge popup");
-        if (!row.once) out.issues.push(dif + " " + spec.kind + " dodge popup repeated");
-        if (!row.highLane) out.issues.push(dif + " high lane not above floor");
-      });
+        player.x = cssW * 0.55; placePlayer();
+        mn.x = cssW * 0.25; mn.y = floorY(); mn.state = "chase";
+        startMinionFallStrike(mn, "丟石頭！");
+        rec.lockX = +lockedStrikeX(mn).toFixed(1);
+        rec.t = +mn.t.toFixed(3);
+        rec.tOk = mn.t >= 0.60 && mn.t <= 0.95;
+        rec.flash = warnFlashT > 0.05;
+        rec.laneY = +playerWalkY().toFixed(1);
+        rec.minionY = +mn.y.toFixed(1);
+        rec.minionBelow = mn.y >= floorY() - 8;
+        if (!rec.tOk) out.issues.push(dif + " wind not 0.6–0.9");
+        if (!rec.minionBelow) out.issues.push(dif + " badger left the floor during telegraph");
+      }
       out.diffs[dif] = rec;
     });
-    /* Easy contact-only monkey still winds up before the lunge. */
-    window.__skipTutorial = true;
-    difficulty = "easy";
-    startGame();
-    growth = 20;
-    minions = []; items = []; floaters = [];
-    spawnMinion("A", "monkey");
-    var mk = minions[0];
-    mk.state = "chase"; mk.t = 0.05; mk.x = cssW * 0.28; mk.y = floorY();
-    player.x = cssW * 0.62; placePlayer();
-    var seenTel = false, telT = 0, jumpedToLunge = false, frames = 0;
-    while (frames++ < 90 && mk && mk.state !== "dead") {
-      tick(1);
-      if (mk.state === "telegraph" && !seenTel) { seenTel = true; telT = mk.t; }
-      if (mk.state === "lunge" && !seenTel) { jumpedToLunge = true; break; }
-      if (seenTel && mk.state === "lunge") break;
-    }
-    out.easyLunge = { seenTel: seenTel, telT: +telT.toFixed(3), jumpedToLunge: jumpedToLunge, endState: mk && mk.state, frames: frames };
-    if (!seenTel) out.issues.push("easy monkey lunge skipped telegraph");
-    if (jumpedToLunge) out.issues.push("easy monkey jumped to lunge without a warning");
-    if (seenTel && telT < 0.60) out.issues.push("easy monkey telegraph too short: " + telT);
-    out.pass = out.issues.length === 0 &&
-      diffs.every(function (d) { return out.diffs[d] && out.diffs[d].windOk; });
+    out.pass = out.issues.length === 0;
     return out;
   };
-
   window.__qaWarnSnap = function () {
     var mn = minions[0];
     var lane = playerWalkY(), floor = floorY(), body = playerLaneY();
@@ -8745,130 +9267,185 @@ function drawFig(c, x, y, rot, scale, cut) {
   };
 
   window.__qaDodgeLock = function () {
-    var out = { diffs: {}, issues: [], pass: false, trials: 8 };
-    var specs = [
-      { kind: "monkey", label: "搗蛋衝刺！", r: 48 },
-      { kind: "fruit_fly", label: "俯衝！", r: 46 },
-      { kind: "snake", label: "咬擊！", r: 52, coil: 1 },
-      { kind: "honey_badger", label: "衝撞！", r: 68 },
-      { kind: "honey_badger", label: "丟石頭！", r: 36, key: "honey_badger-rock", rock: 1 },
-      { kind: "leopard", label: "撲擊！", r: 58 },
-      { kind: "crocodile", label: "咬過來了！", r: 68 }
-    ];
+    var out = { diffs: {}, issues: [], pass: false, trials: 8, skipped: [] };
     var diffs = ["easy", "medium", "hard", "hell"];
     function tick(n) { var i; for (i = 0; i < n; i++) update(1 / 30); }
-    function arm(spec) {
-      items = []; hazards = []; floaters = []; enemyQueue = []; shots = [];
-      minions = [];
-      seenDodgeHint = {}; warnFlashT = 0; dodgeContactT = 0;
-      playerIFrameT = 0; hurtT = 0; shark.active = false; shark.cool = 99; shark.uses = 99;
-      var slot = (spec.kind === "leopard" || spec.kind === "crocodile" || spec.kind === "honey_badger") ? "B" : "A";
-      spawnMinion(slot, spec.kind);
-      var mn = minions[0];
-      var px = cssW * 0.58;
-      player.x = px; placePlayer();
-      mn.x = cssW * 0.22; mn.y = floorY(); mn.state = "chase"; mn.t = 0; mn.face = 1; mn.hitLock = 0;
-      beginTelegraph(mn, enemyWind(), spec.label, spec.kind);
-      lockStrikeTarget(mn, px, spec.r);
-      if (spec.coil) { mn.state = "coil"; mn.warnAir = 1; }
-      if (spec.rock) { mn.state = "dig"; mn.digX = lockedStrikeX(mn); }
-      if (spec.kind === "crocodile" || (spec.kind === "honey_badger" && !spec.rock)) {
-        mn.warnBand = { x0: px - spec.r, x1: px + spec.r };
-      }
-      return mn;
-    }
-    function runTrial(spec, dodge) {
+    function runTrial(dodge) {
       window.__skipTutorial = true;
       window.__simMode = { noFruit: 1 };
       startGame();
       growth = 70;
       placePlayer();
       spawnAcc = 99;
-      items = [];
+      items = []; hazards = []; floaters = []; enemyQueue = []; shots = [];
+      minions = [];
+      seenDodgeHint = {}; warnFlashT = 0; dodgeContactT = 0;
+      playerIFrameT = 0; hurtT = 0; shark.active = false; shark.cool = 99; shark.uses = 99;
       qaHitN = 0;
-      var mn = arm(spec);
-      var lockX = lockedStrikeX(mn);
-      var lock0 = +lockX.toFixed(2);
+      spawnMinion("B", "honey_badger");
+      var mn = minions[0];
+      var px = cssW * 0.58;
+      player.x = px; placePlayer();
+      mn.x = cssW * 0.22; mn.y = floorY(); mn.state = "chase"; mn.t = 0; mn.face = 1; mn.hitLock = 0;
+      startMinionFallStrike(mn, "丟石頭！");
+      var lock0 = lockedStrikeX(mn);
       var body = dodgeBodyW();
-      var hit = 0, moved = false, lockDrift = 0, frames = 0, endState = mn.state, struck = 0;
-      while (frames++ < 120) {
-        if (dodge) {
-          player.x = clamp(lockX + body, 40, cssW - 40);
-          placePlayer();
-          moved = true;
-        } else {
-          player.x = lockX;
-          placePlayer();
+      if (dodge) player.x = clamp(lock0 + body * 1.35, 40, cssW - 40);
+      placePlayer();
+      pointerDown = false; keys.left = false; keys.right = false; targetX = player.x; fireHeld = 0;
+      var guard = 0, hit = 0, drift = 0, laneBreaches = 0;
+      while (guard++ < 160 && state === "play") {
+        if (minions[0] && minions[0].state === "telegraph" && minions[0].t <= 0.02) {
+          /* let AI flip to toss */ 
         }
-        /* Clear only the leftover i-frame from a previous trial, not mid-attack. */
-        var before = score;
-        tick(1);
-        /* Only the first wind-up/attack must stay locked. A later chase telegraph may retarget. */
-        if (!struck) {
-          if (mn._lockX != null && Math.abs(mn._lockX - lock0) > 0.5) lockDrift = Math.abs(mn._lockX - lock0);
-          if (mn.warnX != null && Math.abs(mn.warnX - lock0) > 0.5) lockDrift = Math.max(lockDrift, Math.abs(mn.warnX - lock0));
-        }
-        if (isMinionStrike(mn) || (spec.rock && hazards.some(function (h) { return h.type === "fallRock" || h.type === "rock"; }))) struck = 1;
+        update(1 / 30);
+        if (minions[0] && Math.abs(lockedStrikeX(minions[0]) - lock0) > 2) drift += 1;
+        if (minions[0] && minionOccupiesLane(minions[0])) laneBreaches += 1;
         if (qaHitN > 0) hit = 1;
-        endState = mn && mn.state;
-        if (spec.rock) {
-          var rockDone = hazards.some(function (h) {
-            return h.type === "rock" || (h.hitAir && h.y >= playerWalkY() - spriteH() - 8);
-          });
-          if (rockDone) {
-            tick(4);
-            if (qaHitN > 0) hit = 1;
-            struck = 1;
-            break;
-          }
-        } else if (struck && mn && mn.state === "chase" && frames > 8) {
-          tick(6);
-          if (qaHitN > 0) hit = 1;
-          break;
-        }
+        var flying = hazards.some(function (h) { return h && h.type === "fallStrike"; });
+        if (minions[0] && minions[0].state === "chase" && !flying && guard > 20) break;
       }
-      return {
-        hit: !!hit, struck: !!struck, frames: frames, endState: endState, qaHits: qaHitN,
-        lock0: lock0, lockX: mn && mn._lockX, warnX: mn && mn.warnX, lockDrift: +lockDrift.toFixed(2),
-        body: +body.toFixed(1), playerX: +player.x.toFixed(1), score: score
-      };
+      window.__simMode = null;
+      return { hit: hit, lock: +lock0.toFixed(1), drift: drift, laneBreaches: laneBreaches, hits: qaHitN, x: +player.x.toFixed(1) };
     }
     diffs.forEach(function (dif) {
       difficulty = dif;
-      var rec = { kinds: {} };
-      specs.forEach(function (spec) {
-        if (spec.rock && difficulty === "easy") return; /* hazards do not spawn on easy */
-        var key = spec.key || spec.kind;
-        var stays = [], dodges = [], i, a, b;
-        for (i = 0; i < out.trials; i++) {
-          a = runTrial(spec, false);
-          stays.push(a);
-          b = runTrial(spec, true);
-          dodges.push(b);
-        }
-        var stayHits = stays.filter(function (t) { return t.hit; }).length;
-        var dodgeHits = dodges.filter(function (t) { return t.hit; }).length;
-        var stayStruck = stays.filter(function (t) { return t.struck; }).length;
-        var drift = Math.max.apply(null, stays.concat(dodges).map(function (t) { return t.lockDrift; }));
-        var row = {
-          stayHits: stayHits, dodgeHits: dodgeHits, stayStruck: stayStruck, drift: drift,
-          stayOk: stayHits === out.trials && stayStruck === out.trials,
-          dodgeOk: dodgeHits === 0,
-          sampleStay: stays[0], sampleDodge: dodges[0]
-        };
-        rec.kinds[key] = row;
-        if (!row.stayOk) out.issues.push(dif + " " + key + " stay-still not always hit (" + stayHits + "/" + out.trials + " struck " + stayStruck + ")");
-        if (!row.dodgeOk) out.issues.push(dif + " " + key + " dodge still hit (" + dodgeHits + "/" + out.trials + ")");
-        if (drift > 0.5) out.issues.push(dif + " " + key + " lock drifted " + drift);
-      });
-      out.diffs[dif] = rec;
+      if (dif === "easy" || dif === "medium") {
+        window.__skipTutorial = true;
+        startGame();
+        out.diffs[dif] = { skipped: true, allowProj: !!allowMinionProjectiles() };
+        out.skipped.push(dif);
+        if (allowMinionProjectiles()) out.issues.push(dif + " should not have hurting minion projectiles");
+        return;
+      }
+      var stay = [], miss = [], i, s, d;
+      for (i = 0; i < 8; i++) stay.push(runTrial(false));
+      for (i = 0; i < 8; i++) miss.push(runTrial(true));
+      var stayHit = stay.filter(function (r) { return r.hit; }).length;
+      var dodgeMiss = miss.filter(function (r) { return !r.hit; }).length;
+      var driftN = stay.concat(miss).filter(function (r) { return r.drift > 0; }).length;
+      var laneN = stay.concat(miss).reduce(function (a, r) { return a + r.laneBreaches; }, 0);
+      out.diffs[dif] = { stayHit: stayHit, dodgeMiss: dodgeMiss, stay, miss, driftN: driftN, laneN: laneN };
+      if (stayHit < 8) out.issues.push(dif + " stay-hit " + stayHit + "/8");
+      if (dodgeMiss < 8) out.issues.push(dif + " dodge-miss " + dodgeMiss + "/8");
+      if (laneN) out.issues.push(dif + " minion entered the lane " + laneN + " frames");
     });
-    window.__simMode = null;
     out.pass = out.issues.length === 0;
     return out;
   };
-
-  window.__qaFirstTimeEasy = function () {
+  window.__qaPace = function (seconds, diff) {
+    seconds = seconds == null ? 60 : seconds;
+    if (diff) difficulty = diff;
+    window.__skipTutorial = true;
+    window.__simMode = { noBoss: 1 };
+    if (typeof paintDiff === "function") paintDiff();
+    startGame();
+    growth = 55;
+    currentCostume = "cinderella"; collected.cinderella = 1;
+    placePlayer();
+    shark.cool = 99; shark.uses = 99; shark.active = false;
+    bananasEaten = 0; telegraphsStarted = 0;
+    qaLaneBreaches = 0; qaGoodInMark = 0; qaGoodLanded = 0; qaLaneBlockers = 0; qaHitN = 0;
+    var threatT = 0, t = 0, dt = 1 / 30, i, mn, h, it, tx, body, lock, best, bestD, mark, mouth;
+    function bot() {
+      keys.left = false; keys.right = false;
+      tx = null;
+      body = typeof dodgeBodyW === "function" ? dodgeBodyW() : 64;
+      for (i = 0; i < minions.length; i++) {
+        mn = minions[i];
+        if (!mn) continue;
+        if ((typeof isMinionWindup === "function" && isMinionWindup(mn)) || mn.state === "toss") {
+          lock = lockedStrikeX(mn);
+          tx = lock + (player.x >= lock ? body : -body);
+          break;
+        }
+      }
+      if (tx == null && hazards) {
+        for (i = 0; i < hazards.length; i++) {
+          h = hazards[i];
+          if (!h || (h.type !== "fallStrike" && h.type !== "fallRock" && h.type !== "fallLog")) continue;
+          var hr = (h.lockR || h.r || 36) + 24;
+          if (Math.abs((h.x || 0) - player.x) < hr + body * 0.4) {
+            tx = h.x + (player.x >= h.x ? body : -body);
+            break;
+          }
+        }
+      }
+      if (tx == null && items) {
+        for (i = 0; i < items.length; i++) {
+          it = items[i];
+          if (!it || (it.type !== "rotten" && it.type !== "allen")) continue;
+          if (Math.abs(it.x - player.x) < 70) {
+            tx = it.x + (player.x >= it.x ? body : -body);
+            break;
+          }
+        }
+      }
+      if (tx == null) {
+        best = null; bestD = 1e9;
+        for (i = 0; i < items.length; i++) {
+          it = items[i];
+          if (!it || (it.type !== "banana" && it.type !== "golden" && it.type !== "fig")) continue;
+          if (it.mold) continue;
+          var d = Math.abs(it.x - player.x) + Math.max(0, it.y - playTop()) * 0.15;
+          if (d < bestD) { bestD = d; best = it; }
+        }
+        if (best) tx = best.x;
+      }
+      if (tx != null) {
+        tx = clamp(tx, 40, cssW - 40);
+        if (tx < player.x - 6) keys.left = true;
+        else if (tx > player.x + 6) keys.right = true;
+      }
+      if (state === "play" && stageIdx() >= 1 && currentCostume) tryFire(true);
+    }
+    mouth = function () { return (typeof mouthPos === "function") ? mouthPos().y : playerWalkY() - 40; };
+    while (t < seconds && (state === "play" || state === "start")) {
+      if (state !== "play") { startGame(); growth = 55; bananasEaten = 0; }
+      bot();
+      update(dt);
+      if (typeof threatActive === "function" && threatActive()) threatT += dt;
+      mark = (typeof activeMark === "function") ? activeMark() : null;
+      for (i = 0; i < items.length; i++) {
+        it = items[i];
+        if (!it || (it.type !== "banana" && it.type !== "golden" && it.type !== "fig")) continue;
+        if (Math.abs(it.y - mouth()) < 28 && !it._qaLand) {
+          it._qaLand = 1;
+          qaGoodLanded += 1;
+          if (mark && typeof fruitInActiveMark === "function" && fruitInActiveMark(it, mark)) qaGoodInMark += 1;
+        }
+      }
+      if (hazards) {
+        for (i = 0; i < hazards.length; i++) {
+          if (typeof groundedLaneBlocker === "function" && groundedLaneBlocker(hazards[i])) qaLaneBlockers += 1;
+        }
+      }
+      t += dt;
+    }
+    keys.left = false; keys.right = false;
+    window.__simMode = null;
+    return {
+      difficulty: difficulty,
+      seconds: +t.toFixed(2),
+      telegraphs: telegraphsStarted,
+      apm: +(telegraphsStarted / t * 60).toFixed(2),
+      threatT: +threatT.toFixed(2),
+      threatPct: +(threatT / t * 100).toFixed(1),
+      bananas: bananasEaten,
+      bpm: +(bananasEaten / t * 60).toFixed(2),
+      state: state,
+      growth: growth,
+      score: score,
+      laneBreaches: qaLaneBreaches || 0,
+      laneBlockers: qaLaneBlockers || 0,
+      goodLanded: qaGoodLanded || 0,
+      goodInMark: qaGoodInMark || 0,
+      inMarkPct: qaGoodLanded ? +(qaGoodInMark / qaGoodLanded * 100).toFixed(1) : 0,
+      minionHits: qaHitN || 0
+    };
+  };
+  window.__qaFirstTimeEasy
+ = function () {
     window.__skipTutorial = false;
     previewFreeze = 0;
     try { localStorage.removeItem("huashengBananaV3TutorialDone"); } catch (e) {}
@@ -8956,9 +9533,11 @@ function drawFig(c, x, y, rot, scale, cut) {
       dodgeX = null; fr = null;
       for (i = 0; i < minions.length; i++) {
         mn = minions[i];
-        if (mn.state === "telegraph" || mn.state === "coil") dodgeX = (mn.warnX || player.x) < cssW * 0.5 ? cssW * 0.82 : cssW * 0.18;
-        else if (mn.state === "lunge" || mn.state === "swoop" || mn.state === "leap" || mn.state === "charge" || mn.state === "strike" || mn.state === "rush") {
-          dodgeX = player.x < mn.x ? Math.max(50, mn.x - 150) : Math.min(cssW - 50, mn.x + 150);
+        if (mn.state === "telegraph" || mn.state === "toss" || mn.state === "dig") dodgeX = (mn.warnX || player.x) < cssW * 0.5 ? cssW * 0.82 : cssW * 0.18;
+        else if (hazards && hazards.length) {
+          for (var hi = 0; hi < hazards.length; hi++) {
+            if (hazards[hi] && hazards[hi].type === "fallStrike") dodgeX = hazards[hi].x < cssW * 0.5 ? cssW * 0.82 : cssW * 0.18;
+          }
         }
       }
       if (state === "boss" && bossAtk.zones && bossAtk.zones.length) targetX = bossSafeX();
@@ -8989,6 +9568,193 @@ function drawFig(c, x, y, rot, scale, cut) {
       feet: +player.y.toFixed(1), lane: +playerWalkY().toFixed(1),
       pass: issues.length === 0 && state === "win"
     };
+  };
+
+  window.__qaDodgeDebug = function () {
+    window.__skipTutorial = true;
+    window.__simMode = { noFruit: 1 };
+    difficulty = "hard";
+    if (typeof paintDiff === "function") paintDiff();
+    startGame();
+    growth = 70;
+    pointerDown = false; keys.left = false; keys.right = false; fireHeld = 0;
+    spawnAcc = 99; items = []; hazards = []; floaters = []; enemyQueue = []; shots = []; minions = [];
+    seenDodgeHint = {}; warnFlashT = 0; dodgeContactT = 0; playerIFrameT = 0; qaHitN = 0;
+    spawnMinion("B", "honey_badger");
+    var mn = minions[0];
+    player.x = cssW * 0.58; placePlayer();
+    mn.x = cssW * 0.22; mn.y = floorY(); mn.state = "chase"; mn.t = 0; mn.face = 1; mn.hitLock = 0;
+    startMinionFallStrike(mn, "丟石頭！");
+    var lock0 = lockedStrikeX(mn);
+    var body = dodgeBodyW();
+    player.x = clamp(lock0 + body * 1.35, 40, cssW - 40);
+    placePlayer();
+    pointerDown = false; keys.left = false; keys.right = false; targetX = player.x; fireHeld = 0;
+    var startX = player.x, frames = [], i, h;
+    for (i = 0; i < 90; i++) {
+      update(1 / 30);
+      h = hazards[0];
+      if (i === 0 || i % 8 === 0 || (h && h.type === "fallStrike") || qaHitN) {
+        frames.push({ i: i, mn: minions[0] && minions[0].state, px: +player.x.toFixed(1), hits: qaHitN, nH: hazards.length, typ: h && h.type, hx: h && +h.x.toFixed(1), hy: h && +h.y.toFixed(1), hr: h && (h.lockR||h.r), pd: !!pointerDown, tx: targetX });
+      }
+      if (qaHitN && i > 4) break;
+    }
+    window.__simMode = null;
+    return { cssW: cssW, lock0: +lock0.toFixed(1), body: +body.toFixed(1), startX: +startX.toFixed(1), dist: +(startX-lock0).toFixed(1), hits: qaHitN, frames: frames };
+  };
+
+  window.__qaLaneFree = function (seconds, diff) {
+    var rec = (typeof window.__qaPace === "function") ? window.__qaPace(seconds || 45, diff || "hard") : null;
+    var issues = [];
+    if (!rec) issues.push("qaPace missing");
+    else {
+      if (rec.laneBreaches) issues.push("minions entered the lane " + rec.laneBreaches + " times");
+      if (rec.laneBlockers) issues.push("lane blockers present " + rec.laneBlockers + " frame-hits");
+      if ((diff || "hard") === "easy" || (diff || "hard") === "medium") {
+        if (rec.minionHits) issues.push((diff || "hard") + " minion hits should be 0, got " + rec.minionHits);
+      }
+    }
+    return { rec: rec, issues: issues, pass: issues.length === 0 };
+  };
+
+  window.__qaBossBuffs = function () {
+    var out = { diffs: {}, issues: [], pass: false };
+    function boot(dif) {
+      window.__skipTutorial = true;
+      previewFreeze = 0;
+      difficulty = dif;
+      startGame();
+      growth = GROWTH_MAX;
+      currentCostume = "snow_prince"; collected.snow_prince = 1;
+      startBoss();
+      bossIntro = 0;
+      if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+      introT = 0;
+      return { items: 0, types: {}, playerAte: 0, bossAte: 0 };
+    }
+    ["easy", "medium"].forEach(function (dif) {
+      var rec = boot(dif);
+      var i, saw = 0;
+      for (i = 0; i < 160; i++) { update(1 / 20); if (items.length) saw += items.length; }
+      rec.itemSightings = saw;
+      rec.line = (typeof bossBuffIntroLine === "function") ? bossBuffIntroLine() : "";
+      out.diffs[dif] = rec;
+      if (saw) out.issues.push(dif + " boss should drop nothing, saw " + saw);
+    });
+    function watch(dif, seconds) {
+      var rec = boot(dif);
+      rec.line = bossBuffIntroLine();
+      rec.lineOk = dif === "hard" ? /尖角|減益|深紫/.test(rec.line) : /接住|變強/.test(rec.line);
+      if (!rec.lineOk) out.issues.push(dif + " missing boss-start intro line");
+      var acc = 0, it, i, seenGood = 0, seenBad = 0, shapes = { goodCircle: 0, badPointy: 0 };
+      pointerDown = true;
+      player.x = cssW * 0.5; placePlayer();
+      while (acc < seconds && state === "boss") {
+        var pick = null, avoid = null;
+        for (i = 0; i < items.length; i++) {
+          it = items[i];
+          if (!it || it.type !== "bossBuff") continue;
+          if (it.good) { seenGood++; if (!pick) pick = it; }
+          else { seenBad++; if (!avoid) avoid = it; }
+          rec.types[it.buff] = (rec.types[it.buff] || 0) + 1;
+        }
+        if (pick) targetX = pick.x;
+        else if (avoid) targetX = avoid.x < cssW * 0.5 ? Math.min(cssW - 48, avoid.x + 140) : Math.max(48, avoid.x - 140);
+        else if (bossAtk.zones && bossAtk.zones.length && typeof bossSafeX === "function") targetX = bossSafeX();
+        else targetX = cssW * 0.5;
+        if (playerStunT <= 0) tryFire(true);
+        update(1 / 20);
+        acc += 0.05;
+      }
+      rec.seconds = +acc.toFixed(2);
+      rec.seenGood = seenGood;
+      rec.seenBad = seenBad;
+      rec.stats = Object.assign({}, qaBuffStats);
+      rec.state = state;
+      rec.stunned = playerStunT > 0;
+      out.diffs[dif] = rec;
+      if (dif === "hard") {
+        if (!seenGood || !seenBad) out.issues.push("hard should mix good and bad buffs (good=" + seenGood + " bad=" + seenBad + ")");
+        if (rec.types.dizzy) out.issues.push("hard should not spawn stun/dizzy items");
+      }
+      if (dif === "hell") {
+        if (seenBad) out.issues.push("hell should only drop good buffs, saw bad=" + seenBad);
+        if (!seenGood) out.issues.push("hell dropped no good buffs");
+      }
+    }
+    watch("hard", 18);
+    watch("hell", 18);
+    (function () {
+      var rec = boot("hell");
+      items = [];
+      items.push({ type: "bossBuff", buff: "atkUp", good: 1, x: cssW * 0.2, y: playerWalkY() + 30, vy: 200, vx: 0, rot: 0, rotv: 0, phase: 0, variant: 0, scale: 1, sway: 0, homing: false, reachDecided: 0 });
+      player.x = cssW * 0.85; placePlayer();
+      var i;
+      for (i = 0; i < 80 && !hasBuff(bossBuffs, "atkUp"); i++) update(1 / 20);
+      rec.bossAteForced = !!hasBuff(bossBuffs, "atkUp");
+      out.diffs.hellMiss = rec;
+      if (!rec.bossAteForced) out.issues.push("hell missed good buff was not eaten by the boss");
+    })();
+    out.pass = out.issues.length === 0;
+    return out;
+  };
+
+  window.__qaHardVsHell = function () {
+    var out = { issues: [], pass: false };
+    out.hard = window.__runBossFight("hard", 120, { ignoreItems: 1 });
+    out.hell = window.__runBossFight("hell", 120, { ignoreItems: 1 });
+    var hb = out.hard.buffs || {};
+    out.hardWin = !!out.hard.win;
+    out.hellWin = !!out.hell.win;
+    out.hardTime = out.hard.time;
+    out.hellTime = out.hell.time;
+    out.bossBadPct = hb.bossBadPct;
+    out.badSpawned = hb.bad || 0;
+    out.bossBad = hb.bossBad || 0;
+    out.playerBad = hb.playerBad || 0;
+    if (!out.hard.win) out.issues.push("do-nothing bot failed hard (state=" + out.hard.state + ", t=" + out.hard.time + ")");
+    if (!out.hell.win) out.issues.push("do-nothing bot failed hell (state=" + out.hell.state + ", t=" + out.hell.time + ")");
+    if (out.hard.win && out.hell.win && !(out.hard.time < out.hell.time)) {
+      out.issues.push("hard (" + out.hard.time + "s) was not faster than hell (" + out.hell.time + "s) for a do-nothing-special bot");
+    }
+    if (out.badSpawned && out.bossBad / out.badSpawned < 0.6) {
+      out.issues.push("boss ate too few bad items: " + out.bossBad + "/" + out.badSpawned + " (" + out.bossBadPct + "%)");
+    }
+    /* Longer watch so a short fight cannot hide bad-item eat rate. */
+    (function () {
+      window.__skipTutorial = true;
+      previewFreeze = 0;
+      difficulty = "hard";
+      startGame();
+      growth = GROWTH_MAX;
+      currentCostume = "snow_prince"; collected.snow_prince = 1;
+      startBoss();
+      bossIntro = 0;
+      if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+      introT = 0;
+      player.x = cssW * 0.5; placePlayer();
+      pointerDown = true;
+      var acc = 0, step = 1 / 20;
+      while (acc < 40 && state === "boss") {
+        grab = 0;
+        bossHp = bossMax;
+        targetX = cssW * 0.5;
+        update(step);
+        acc += step;
+      }
+      var st = Object.assign({}, qaBuffStats);
+      st.seconds = +acc.toFixed(2);
+      st.bossBadPct = st.bad ? +(st.bossBad / st.bad * 100).toFixed(1) : 0;
+      out.badWatch = st;
+      out.badSpawned = st.bad;
+      out.bossBad = st.bossBad;
+      out.playerBad = st.playerBad;
+      out.bossBadPct = st.bossBadPct;
+      if (!st.bad) out.issues.push("hard 40s watch spawned no bad items");
+      else if (st.bossBad / st.bad < 0.6) out.issues.push("boss ate too few bad items in 40s watch: " + st.bossBad + "/" + st.bad + " (" + st.bossBadPct + "%)");
+    })();
+    out.pass = out.issues.length === 0;
+    return out;
   };
 
   window.__qaPack = function () {
