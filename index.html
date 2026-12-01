@@ -57,6 +57,8 @@
     .meter { flex: 1; background: rgba(0, 28, 52, 0.96); border: 1px solid #FFCC00; border-radius: 10px; padding: 4px 8px 6px; color: #fff; box-shadow: 0 2px 0 rgba(0,0,0,0.28); }
     .meter .lab { font-size: 11px; font-weight: 800; letter-spacing: 0.04em; margin-bottom: 3px; display: flex; justify-content: space-between; }
     .meter .lab b { color: var(--ikea-yellow); }
+    #killProg { font-size: 12px; font-weight: 900; color: var(--ikea-yellow); letter-spacing: 0.06em; white-space: nowrap; }
+    #killProg.done { color: #8CFF7A; }
     .bar { height: 9px; background: #061624; border-radius: 99px; overflow: hidden; box-shadow: inset 0 0 0 1px rgba(0,0,0,0.35); }
     .bar i { display: block; height: 100%; width: 0%; border-radius: 99px; transition: width 0.2s ease; }
     #growthBar { background: linear-gradient(90deg, #FFE36A, #FFCC00); }
@@ -492,7 +494,7 @@
       </div>
     </div>
     <div id="meters">
-      <div class="meter"><div class="lab">成長　<b id="stageEl">小花生</b></div><div class="bar"><i id="growthBar"></i></div></div>
+      <div class="meter"><div class="lab">成長　<b id="stageEl">小花生</b><span id="killProg">怪物 0/6</span></div><div class="bar"><i id="growthBar"></i></div></div>
     </div>
 <div id="bossWrap">
       <div class="lab" id="bossLab">雨林怪獸</div>
@@ -932,6 +934,7 @@
     levelEl.textContent = DIFF_LABEL[difficulty];
     var cs = currentStage();
     stageEl.textContent = cs.stage.name;
+    if (typeof paintKillProg === "function") paintKillProg();
     if (dangerEl) dangerEl.textContent = threatLabel(threat);
     growthBar.style.width = Math.min(100, growth) + "%";
     if (dangerBar) dangerBar.style.width = clamp(threat, 0, 100) + "%";
@@ -2624,6 +2627,8 @@ function drawFig(c, x, y, rot, scale, cut) {
   var passers = [];
   var nextPasserT = 0;
   var SPECIES_ORDER = ["monkey", "fruit_fly", "snake", "leopard", "honey_badger", "crocodile"];
+  var speciesKills = 0;
+  var killedKinds = {};
 
 
   function paintMute() {
@@ -3868,10 +3873,40 @@ function drawFig(c, x, y, rot, scale, cut) {
   function buildEnemyQueue() {
     /* Each attackable species appears exactly once, in a fixed escalating order. No recycling. */
     enemyQueue = (SPECIES_ORDER || ["monkey", "fruit_fly", "snake", "leopard", "honey_badger", "crocodile"]).slice();
-    nextEnemyT = difficulty === "easy" ? 1.5 : difficulty === "hell" ? 0.45 : difficulty === "hard" ? 0.85 : 1.05;
+    nextEnemyT = (typeof minionHandoffGap === "function") ? minionHandoffGap() : 1.5;
     pendingBossT = 0;
     nextPasserT = 0.4;
+    speciesKills = 0;
+    killedKinds = {};
     window.__seqLog = [];
+    if (typeof paintKillProg === "function") paintKillProg();
+  }
+  function minionHandoffGap() {
+    /* Short calm beat after a kill (or after the attack unlocks) before the next species walks in. */
+    if (difficulty === "hell") return 1.2;
+    if (difficulty === "hard") return 1.35;
+    return 1.5;
+  }
+  function noteSpeciesKill(mn) {
+    var id = mn && mn.kind;
+    var order = SPECIES_ORDER || [];
+    if (!id || order.indexOf(id) < 0) return;
+    if (killedKinds[id]) return;
+    killedKinds[id] = 1;
+    speciesKills = 0;
+    var i;
+    for (i = 0; i < order.length; i++) if (killedKinds[order[i]]) speciesKills++;
+    if (typeof paintKillProg === "function") paintKillProg();
+    if (typeof paintHud === "function") paintHud();
+  }
+  function paintKillProg() {
+    var el = document.getElementById("killProg");
+    if (!el) return;
+    var n = speciesKills || 0;
+    if (n > 6) n = 6;
+    el.textContent = "怪物 " + n + "/6";
+    el.classList.toggle("done", n >= 6);
+    el.style.display = (state === "play" && !(guide && guide.on)) ? "" : "none";
   }
   function takeNextMinionId() {
     if (!enemyQueue || !enemyQueue.length) return null;
@@ -3891,30 +3926,42 @@ function drawFig(c, x, y, rot, scale, cut) {
   function tickEnemySequence(dt) {
     if (state !== "play") return;
     if (guide && guide.on) return;
-    var st = stageIdx(), field = combatFieldClear(), id, def;
-    /* Do NOT shoo or start the boss until every species has appeared and left/died. */
+    var st = stageIdx(), field = combatFieldClear(), id, def, gap;
+    /* GUIDE_V3_KILLS: species wait until 中花生, then only the next one after a kill. */
+    if (st < 1) {
+      pendingBossT = 0;
+      nextEnemyT = (typeof minionHandoffGap === "function") ? minionHandoffGap() : 1.5;
+      if (typeof tickPasserSpawn === "function") tickPasserSpawn(dt);
+      return;
+    }
     if (field.alive > 0) { pendingBossT = 0; return; }
-    if (nextEnemyT > 0) { nextEnemyT -= dt; return; }
-    if (enemyQueue && enemyQueue.length) {
-      /* Handoff: a leaver/corpse does not block the next entrance. */
+    if (nextEnemyT > 0) {
+      nextEnemyT -= dt;
+      if (typeof tickPasserSpawn === "function") tickPasserSpawn(dt);
+      return;
+    }
+    if ((speciesKills || 0) < 6 && enemyQueue && enemyQueue.length) {
       id = takeNextMinionId();
       def = id && MINION_KINDS[id];
       if (!def) return;
       spawnMinion(def.tier, id);
-      if (window.__seqLog) window.__seqLog.push({ t: +timeAlive.toFixed(2), id: id, tier: def.tier, growth: growth, stage: st });
-      nextEnemyT = difficulty === "hell" ? 0.25 : difficulty === "hard" ? 0.35 : difficulty === "medium" ? 0.55 : 0.65;
+      if (window.__seqLog) window.__seqLog.push({ t: +timeAlive.toFixed(2), id: id, tier: def.tier, growth: growth, stage: st, kills: speciesKills || 0 });
+      nextEnemyT = (typeof minionHandoffGap === "function") ? minionHandoffGap() : 1.5;
       floater(cssW * 0.5, cssH * 0.30, def.name + "出現了！", "#FFE36A", 20);
       return;
     }
-    /* All 6 have been issued. Wait until the last one is gone. */
-    if (field.busy) { pendingBossT = 0; return; }
+    /* Boss only after all 6 are killed AND growth is 超級花生. */
+    if ((speciesKills || 0) < 6) {
+      pendingBossT = 0;
+      if (typeof tickPasserSpawn === "function") tickPasserSpawn(dt);
+      return;
+    }
     if (st >= 3) {
       if (typeof hurryPassers === "function") hurryPassers();
       pendingBossT = (pendingBossT || 0) + dt;
       if (pendingBossT >= 0.85) startBoss();
       return;
     }
-    /* Growth not yet 超級花生: fill the gap with harmless passer-by critters, never a repeated minion. */
     pendingBossT = 0;
     if (typeof tickPasserSpawn === "function") tickPasserSpawn(dt);
   }
@@ -4316,14 +4363,11 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
   }
   function canFightMinion(mn) {
-    var st = stageIdx();
-    if (st < 1) return false;
-    if (mn.tier === "B" && st < 2) return false;
-    return true;
+    /* After 中花生 unlocks the attack, every species can be fought. A B-tier growth gate would soft-lock the kill queue. */
+    return stageIdx() >= 1;
   }
   function needStageLabel(mn) {
     if (stageIdx() < 1) return "需要中花生";
-    if (mn.tier === "B" && stageIdx() < 2) return "需要大花生";
     return "";
   }
   function drawMinionBadge(mn, h) {
@@ -4736,7 +4780,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       greed: 0, _stolen: 0, _stolenPts: 0, _stealCd: difficulty === "easy" ? 1.15 : difficulty === "medium" ? 0.85 : difficulty === "hard" ? 1.1 : 0.8, liveT: 0
     });
     var last = minions[minions.length - 1];
-    var hm = difficulty === "hell" ? 1.7 : difficulty === "hard" ? 1.4 : 1;
+    var hm = difficulty === "hell" ? 1.7 : difficulty === "hard" ? 1.4 : difficulty === "easy" ? 0.58 : 0.75;
     if (last && !guide.on) { last.hp = Math.round(last.hp * hm); last.maxHp = last.hp; }
     if (typeof showEnemyIntro === "function") showEnemyIntro(last.kind);
     /* Badge already says 打不贏 / 可以打 — no extra spawn hint. */
@@ -4795,7 +4839,8 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (mn.kbY) { mn.vy = (mn.vy || 0) + mn.kbY; mn.kbY = 0; }
       if (mn.state !== "enter" && mn.state !== "telegraph" && mn.state !== "toss" && mn.state !== "dead" && mn.state !== "leave") {
         mn.liveT = (mn.liveT || 0) + dt;
-        if (!(guide && guide.on) && mn.hurtT <= 0 && mn.liveT >= minionLeaveT() && !minionBusy(mn)) mn.state = "leave";
+        /* GUIDE_V3_KILLS: after 中花生 they stay until killed. Before the unlock they may walk off so the run cannot softlock. */
+        if (!(guide && guide.on) && mn.hurtT <= 0 && mn.liveT >= minionLeaveT() && !minionBusy(mn) && stageIdx() < 1) mn.state = "leave";
       }
       if (mn.state === "leave") {
         mn.y = minionStandY(mn, floor);
@@ -6549,14 +6594,6 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (audio.stun) audio.stun();
       return true;
     }
-    if (mn.tier === "B" && st < 2) {
-      sh.vx *= -0.6; sh.vy = -Math.abs(sh.vy) * 0.25 - 30;
-      sh.life = Math.min(sh.life, 0.28);
-      sh.hit = 1;
-      floater(mn.x, mn.y - mn.h * 0.7, "打不動！先長大", "#FFD0A0", 24);
-      if (audio.stun) audio.stun();
-      return true;
-    }
     sh.hit = 1;
     var dmg = sh.dmg || 8;
     mn.hp -= dmg;
@@ -6570,9 +6607,11 @@ function drawFig(c, x, y, rot, scale, cut) {
     return !sh.boomerang;
   }
   function defeatMinion(mn) {
+    if (!mn || mn.state === "dead") return;
     mn.state = "dead";
     mn.t = 0.85;
     mn.hp = 0;
+    if (typeof noteSpeciesKill === "function") noteSpeciesKill(mn);
     var pts = mn.tier === "B" ? 80 : 50;
     var stolen = mn._stolen || 0;
     mn._stolen = 0;
@@ -10439,10 +10478,18 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (state === "boss" && bossAtk.zones && bossAtk.zones.length) targetX = bossSafeX();
       else if (dodgeX != null) targetX = dodgeX;
       else {
-        for (i = 0; i < items.length; i++) {
-          if (items[i].type === "banana" || items[i].type === "golden" || items[i].type === "fig") { fr = items[i]; break; }
+        var fightMn = null;
+        for (i = 0; i < minions.length; i++) {
+          mn = minions[i];
+          if (mn && mn.state !== "dead" && mn.state !== "leave" && typeof canFightMinion === "function" && canFightMinion(mn)) { fightMn = mn; break; }
         }
-        targetX = fr ? fr.x : cssW * 0.5;
+        if (fightMn) targetX = fightMn.x;
+        else {
+          for (i = 0; i < items.length; i++) {
+            if (items[i].type === "banana" || items[i].type === "golden" || items[i].type === "fig") { fr = items[i]; break; }
+          }
+          targetX = fr ? fr.x : cssW * 0.5;
+        }
       }
       if (state === "play" && !currentCostume && growth >= 20) {
         currentCostume = "sailor_dress"; collected.sailor_dress = 1;
@@ -10488,7 +10535,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     growth = 40;
     out.badgeMid = canFightMinion(minions[0]) === true;
     minions = []; spawnMinion("B", "crocodile"); growth = 40;
-    out.badgeB = canFightMinion(minions[0]) === false && needStageLabel(minions[0]) === "需要大花生";
+    out.badgeB = canFightMinion(minions[0]) === true;
     growth = 70;
     out.badgeBBig = canFightMinion(minions[0]) === true;
     /* hazards medium vs easy */
@@ -12379,10 +12426,18 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (state === "boss" && bossAtk.zones && bossAtk.zones.length) targetX = bossSafeX();
       else if (dodgeX != null) targetX = dodgeX;
       else {
-        for (i = 0; i < items.length; i++) {
-          if (items[i].type === "banana" || items[i].type === "golden" || items[i].type === "fig") { fr = items[i]; break; }
+        var fightMn = null;
+        for (i = 0; i < minions.length; i++) {
+          mn = minions[i];
+          if (mn && mn.state !== "dead" && mn.state !== "leave" && typeof canFightMinion === "function" && canFightMinion(mn)) { fightMn = mn; break; }
         }
-        targetX = fr ? fr.x : cssW * 0.5;
+        if (fightMn) targetX = fightMn.x;
+        else {
+          for (i = 0; i < items.length; i++) {
+            if (items[i].type === "banana" || items[i].type === "golden" || items[i].type === "fig") { fr = items[i]; break; }
+          }
+          targetX = fr ? fr.x : cssW * 0.5;
+        }
       }
       if (state === "play" && !currentCostume && growth >= 20) {
         currentCostume = "sailor_dress"; collected.sailor_dress = 1;
@@ -12578,6 +12633,157 @@ function drawFig(c, x, y, rot, scale, cut) {
       minionX: minions[0] && +minions[0].x.toFixed(1)
     };
   };
+
+  window.__qaKillGate = function () {
+    var issues = [], rec = {}, i, acc, gap, first, second, alive, id0, id1;
+    function tick(n) { for (var k = 0; k < n; k++) update(1 / 30); }
+    function boot(diff) {
+      window.__skipTutorial = true;
+      window.__qaAuto = true;
+      previewFreeze = 0;
+      introHold = 0;
+      difficulty = diff || "easy";
+      startGame();
+      if (guide) { guide.on = 0; if (typeof hideGuideCard === "function") hideGuideCard(); }
+      if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+      if (typeof hideCostumeBanner === "function") hideCostumeBanner();
+      cardQueue = []; costumeHold = 0; introHold = 0;
+    }
+    function aliveMinions() {
+      return (minions || []).filter(function (m) { return m && m.state !== "dead" && m.state !== "leave"; });
+    }
+    function killAlive() {
+      var list = aliveMinions(), n = 0;
+      list.forEach(function (m) { if (typeof defeatMinion === "function") { defeatMinion(m); n++; } });
+      return n;
+    }
+    function progText() {
+      var el = document.getElementById("killProg");
+      return el ? (el.textContent || "") : "";
+    }
+
+    boot("easy");
+    growth = 10;
+    tick(60);
+    rec.beforeUnlock = { minions: aliveMinions().length, passers: (passers || []).length, kills: speciesKills, queue: enemyQueue && enemyQueue.length, prog: progText() };
+    if (rec.beforeUnlock.minions > 0) issues.push("species spawned before 中花生");
+    if (rec.beforeUnlock.kills !== 0) issues.push("kills before unlock");
+
+    growth = 40;
+    tick(Math.ceil(1.5 * 30) + 8);
+    rec.afterUnlock = { n: aliveMinions().length, kind: aliveMinions()[0] && aliveMinions()[0].kind, queue: enemyQueue && enemyQueue.slice(), kills: speciesKills, prog: progText() };
+    if (rec.afterUnlock.n !== 1) issues.push("expected 1 minion after unlock, got " + rec.afterUnlock.n);
+    if (rec.afterUnlock.kind !== "monkey") issues.push("first species should be monkey, got " + rec.afterUnlock.kind);
+    if (!/怪物 0\/6/.test(rec.afterUnlock.prog || "")) issues.push("progress should start at 怪物 0/6, got " + rec.afterUnlock.prog);
+
+    /* After unlock they must not flee. */
+    var stayKind = rec.afterUnlock.kind, stayX = aliveMinions()[0] && aliveMinions()[0].x;
+    tick(20 * 30);
+    rec.noFlee = { n: aliveMinions().length, kind: aliveMinions()[0] && aliveMinions()[0].kind, left: !!(minions[0] && minions[0].state === "leave") };
+    if (rec.noFlee.n !== 1 || rec.noFlee.kind !== stayKind) issues.push("minion left or swapped during 20s after unlock");
+
+    killAlive();
+    rec.afterFirstKill = { kills: speciesKills, n: aliveMinions().length, prog: progText() };
+    if (speciesKills !== 1) issues.push("kill did not count, kills=" + speciesKills);
+    if (!/怪物 1\/6/.test(rec.afterFirstKill.prog || "")) issues.push("progress after first kill: " + rec.afterFirstKill.prog);
+    acc = 0; first = null;
+    while (acc < 3 && !first) {
+      update(1 / 30); acc += 1 / 30;
+      if (aliveMinions().length) first = { t: +acc.toFixed(2), kind: aliveMinions()[0].kind, alive: aliveMinions().length };
+    }
+    rec.gap1 = first;
+    if (!first) issues.push("next minion did not spawn after kill");
+    else {
+      if (first.t < 1.1 || first.t > 1.9) issues.push("handoff gap off (got " + first.t + "s)");
+      if (first.kind !== "fruit_fly") issues.push("second species should be fruit_fly, got " + first.kind);
+      if (first.alive !== 1) issues.push("two minions during handoff");
+    }
+
+    /* Rapidly clear the remaining 5 at mid growth — boss must wait for 超級花生. */
+    var guard = 0;
+    while (speciesKills < 6 && guard++ < 20) {
+      if (!aliveMinions().length) tick(Math.ceil(1.6 * 30));
+      if (aliveMinions().length) killAlive();
+      else tick(6);
+    }
+    rec.allKilledMid = { kills: speciesKills, growth: growth, state: state, stage: stageIdx(), prog: progText(), queue: enemyQueue && enemyQueue.length };
+    if (speciesKills !== 6) issues.push("could not clear all 6, kills=" + speciesKills);
+    growth = 40;
+    tick(90);
+    rec.waitGrowth = { state: state, kills: speciesKills, growth: growth };
+    if (state === "boss" || state === "win") issues.push("boss started before 超級花生");
+
+    growth = 90;
+    tick(Math.ceil(1.2 * 30));
+    rec.afterSuper = { state: state, growth: growth, kills: speciesKills };
+    if (state !== "boss") issues.push("boss did not start after 6 kills and 超級花生, state=" + state);
+
+    rec.issues = issues;
+    rec.pass = issues.length === 0;
+    return rec;
+  };
+  window.__qaKillGatePreview = function (kind) {
+    window.__skipTutorial = true;
+    window.__qaAuto = true;
+    previewFreeze = 0;
+    difficulty = "easy";
+    startGame();
+    if (guide) { guide.on = 0; if (typeof hideGuideCard === "function") hideGuideCard(); }
+    if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+    introHold = 0; costumeHold = 0; cardQueue = []; introT = 0;
+    growth = 40;
+    currentCostume = "sailor_dress"; collected.sailor_dress = 1;
+    function tick(n) { for (var i = 0; i < n; i++) update(1 / 30); }
+    function alive() { return (minions || []).filter(function (m) { return m && m.state !== "dead" && m.state !== "leave"; }); }
+    var guard = 0, acc, next;
+    while (speciesKills < 3 && guard++ < 16) {
+      if (!alive().length) tick(Math.ceil(1.6 * 30) + 4);
+      if (alive().length) {
+        var mn = alive()[0];
+        mn.x = cssW * 0.62; mn.y = (typeof floorY === "function") ? floorY() : mn.y;
+        defeatMinion(mn);
+      }
+    }
+    minions = [];
+    items = [{ type: "banana", x: cssW * 0.42, y: playTop() + 120, vy: 0, rot: 0.15, rotv: 0.2, phase: 0, variant: 0, scale: 1.15, sway: 0, homing: false }];
+    floaters = [];
+    if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+    introT = 0; introHold = 0;
+    if (kind === "spawn") {
+      nextEnemyT = 0;
+      tick(3);
+      next = alive()[0];
+      if (next) {
+        next.x = cssW * 0.78;
+        next.y = (typeof floorY === "function") ? floorY() : next.y;
+        next.state = "walk";
+        next.liveT = 0.4;
+      }
+      /* Keep only the new species card and the fresh 出現了 line. */
+      floaters = floaters.filter(function (f) { return f && /出現了/.test(f.text || ""); }).slice(-1);
+    } else {
+      nextEnemyT = 9;
+      passers = [];
+      if (typeof spawnPasser === "function") spawnPasser();
+      if (passers[0]) passers[0].x = cssW * 0.30;
+    }
+    if (typeof paintHud === "function") paintHud();
+    if (typeof paintKillProg === "function") paintKillProg();
+    previewFreeze = 1;
+    if (typeof renderWithDt === "function") renderWithDt(0);
+    var el = document.getElementById("killProg");
+    next = alive()[0];
+    return {
+      kind: kind || "prog",
+      kills: speciesKills,
+      prog: el ? el.textContent : "",
+      visible: !!(el && el.style.display !== "none"),
+      next: next && next.kind,
+      nextX: next && +next.x.toFixed(1),
+      state: state
+    };
+  };
+
 
   window.__qaDodgeDebug = function () {
     window.__skipTutorial = true;
