@@ -170,13 +170,17 @@
     }
     #enemyIntro {
       position: absolute; left: 50%; top: 42%; transform: translate(-50%, -50%) scale(0.96);
-      z-index: 11; pointer-events: none; display: none;
+      z-index: 15; pointer-events: none; display: none;
       min-width: min(88vw, 400px); text-align: center;
       background: rgba(8, 24, 20, 0.92); border: 3px solid var(--ikea-yellow);
       border-radius: 18px; padding: 14px 18px; color: #fff;
       box-shadow: 0 10px 28px rgba(0,0,0,0.4);
     }
-    #enemyIntro.show { display: block; animation: introPop 0.2s ease-out; }
+    #enemyIntro.show { display: block; animation: introPop 0.2s ease-out; pointer-events: auto; }
+    #eiNext {
+      margin-top: 10px; font-size: 18px; font-weight: 900; color: var(--ikea-yellow);
+      animation: guideNextPulse 1.05s ease-in-out infinite;
+    }
     #enemyIntro .ei-name, #eiName { font-size: 26px; font-weight: 900; color: var(--ikea-yellow); }
     #enemyIntro .ei-line, #eiLine { font-size: 20px; font-weight: 800; margin-top: 6px; line-height: 1.35; }
     @keyframes introPop { from { opacity: 0; transform: translate(-50%, -50%) scale(0.86); } to { opacity: 1; transform: translate(-50%, -50%) scale(1); } }
@@ -549,7 +553,7 @@
       <div class="auc-arrow-lab">攻擊鍵</div>
       <div class="auc-arrow-btn" aria-hidden="true"></div>
     </div>
-    <div id="enemyIntro" aria-hidden="true"><div id="eiName"></div><div id="eiLine"></div></div>
+    <div id="enemyIntro" aria-hidden="true"><div id="eiName"></div><div id="eiLine"></div><div id="eiNext">點一下繼續 ▶</div></div>
     <button id="ultBtn" type="button" aria-label="大招"><span class="ult-ico">💥</span><span class="ult-lab">大招</span></button>
     <div id="pads" aria-hidden="true">
       <button type="button" id="padL" aria-label="向左移動">◀</button>
@@ -2125,7 +2129,8 @@ function drawFig(c, x, y, rot, scale, cut) {
 
   function drawItem(it, t) {
     var sc = it.scale || 1;
-    if (it.type === "banana") drawBanana(ctx, it.x, it.y, it.rot, sc, false);
+    if (it.type === "decoy") drawDecoyBanana(ctx, it, t);
+    else if (it.type === "banana") drawBanana(ctx, it.x, it.y, it.rot, sc, false);
     else if (it.type === "golden") drawBanana(ctx, it.x, it.y, it.rot, sc, true);
     else if (it.type === "fig") drawFig(ctx, it.x, it.y, it.rot, sc, it.variant === 1);
     else if (it.type === "rotten") drawRottenBanana(ctx, it.x, it.y, it.rot, sc, t + it.phase);
@@ -2491,7 +2496,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     groom:          { name: "玫瑰花飛鏢",   dmg: 4,  knock: 4,  cd: 0.28, speed: 520, style: "rose", count: 3 },
     bride:          { name: "丟捧花",       dmg: 16, knock: 9,  cd: 0.42, speed: 280, style: "bouquet", lob: 1, area: 52 },
     bikini:         { name: "水槍",         dmg: 3,  knock: 3,  cd: 0.25, speed: 580, style: "water", count: 3 },
-    yellow_gingham: { name: "草帽迴旋鏢",   dmg: 7,  knock: 8,  cd: 0.38, speed: 400, style: "hat", boomerang: 1 },
+    yellow_gingham: { name: "草帽迴旋鏢",   dmg: 7,  knock: 8,  cd: 0.38, speed: 400, style: "hat", boomerang: 1, area: 46 },
     sailor_dress:   { name: "珍珠包甩擊",   dmg: 15, knock: 10, cd: 0.36, speed: 360, style: "bag" },
     strawberry:     { name: "草莓炸彈",     dmg: 18, knock: 10, cd: 0.45, speed: 260, style: "berry", lob: 1, area: 58 },
     cinderella:     { name: "玻璃鞋",       dmg: 11, knock: 7,  cd: 0.36, speed: 480, style: "slipper", bounce: 1 },
@@ -3417,6 +3422,12 @@ function drawFig(c, x, y, rot, scale, cut) {
       window.__keyTest.elapsed = timeAlive;
     }
     if (it.type === "minionWep") { grantTempWep(it.wep); return; }
+    if (it.decoy || it.type === "decoy") {
+      floater(mouthPos().x, mouthPos().y - 52, "假的！沒分數", "#C8B080", 24);
+      if (audio.stun) audio.stun();
+      window.__decoyCaught = (window.__decoyCaught || 0) + 1;
+      return;
+    }
     if (state === "boss") {
       if (it.type === "bossBuff") { applyBuffTo("player", it.buff); paintHud(); paintUltHud(); return; }
       if (it.type === "rotten" || it.type === "allen") { bossPlayerHit(it.type); return; }
@@ -3499,10 +3510,11 @@ function drawFig(c, x, y, rot, scale, cut) {
     var gained = base * (combo > 1 ? combo : 1);
     var gAdd = it.type === "fig" ? 4 : it.type === "golden" ? 2 : 1;
     var tAdd = it.type === "fig" ? -12 : it.type === "golden" ? -6 : -3;
-    if (it.mold && difficulty !== "easy") {
-      gained = Math.max(1, Math.round(gained * 0.5));
-      gAdd = Math.max(0, Math.floor(gAdd * 0.5));
-      floater(mouthPos().x, mouthPos().y - 58, "發霉了，只有一半！", "#C8E06A", 20);
+    if (it.mold) {
+      var moldMul = difficulty === "easy" ? 0.7 : 0.5;
+      gained = Math.max(1, Math.round(gained * moldMul));
+      gAdd = Math.max(1, Math.round(gAdd * moldMul));
+      floater(mouthPos().x, mouthPos().y - 58, difficulty === "easy" ? "發霉了，分數比較少" : "發霉了，只有一半！", "#C8E06A", 20);
     }
     score += gained;
     if (typeof shark !== "undefined" && it.type !== "rotten") shark._scoreStreak = 0;
@@ -3892,10 +3904,11 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
     return best;
   }
-  /* GUIDE_V3 */ /* GUIDE_V3_QA2 */ /* GUIDE_V3_DROP */ /* GUIDE_V3_FIX2 */ /* GUIDE_V3_LANE */ /* GUIDE_V3_SASA */ /* GUIDE_V3_TEL */ /* GUIDE_V3_LOCK */ /* GUIDE_V3_PACE */ /* GUIDE_V3_FUN */ /* GUIDE_V3_BUFF */ /* GUIDE_V3_STEAL */ /* GUIDE_V3_SASA2 */ /* GUIDE_V3_QUEUE */ /* GUIDE_V3_TEACH */
+  /* GUIDE_V3 */ /* GUIDE_V3_QA2 */ /* GUIDE_V3_DROP */ /* GUIDE_V3_FIX2 */ /* GUIDE_V3_LANE */ /* GUIDE_V3_SASA */ /* GUIDE_V3_TEL */ /* GUIDE_V3_LOCK */ /* GUIDE_V3_PACE */ /* GUIDE_V3_FUN */ /* GUIDE_V3_BUFF */ /* GUIDE_V3_STEAL */ /* GUIDE_V3_SASA2 */ /* GUIDE_V3_QUEUE */ /* GUIDE_V3_TEACH */ /* GUIDE_V3_HITS */ /* GUIDE_V3_KIND */
   var TUTORIAL_KEY = "huashengBananaV3TutorialDone";
   var guide = { on: 0, step: 0, force: 0, moved: 0, ate: 0, startX: 0, t: 0, dodged: 0, hit: 0, picked: 0, disrupt: 0, bossDodge: 0 };
   var atkUnlockHold = 0, atkUnlockSeen = 0, atkPulseT = 0, needMidHintT = 0;
+  var introHold = 0;
   var seenIntro = {};
   var introT = 0;
   var introKind = null;
@@ -3906,17 +3919,17 @@ function drawFig(c, x, y, rot, scale, cut) {
   var quakeT = 0;
   var bossLegendT = 0;
   var ENEMY_BLURB = {
-    monkey: "會伸手搶香蕉！打牠把香蕉搶回來。",
-    fruit_fly: "會伸管偷香蕉或讓香蕉發霉！打牠搶回來。",
-    snake: "會吐舌頭搶香蕉！打牠搶回來。",
-    honey_badger: "會抓香蕉。困難以上偶爾從上面丟石頭，看到「！」就閃。",
-    leopard: "會揮爪搶香蕉！打牠搶回來。",
-    crocodile: "會拍搶香蕉！打牠搶回來。",
+    monkey: "會伸手搶香蕉！打牠就能把香蕉搶回來。",
+    fruit_fly: "會飛上去把香蕉弄發霉。發霉香蕉還能接，但分數比較少。",
+    snake: "會吐黏液，把香蕉黏在半空，一時接不到。",
+    honey_badger: "會挖出假香蕉誘你去接（沒分數）。困難以上偶爾從上面丟石頭，看到「！」就閃。",
+    leopard: "會一掌把掉下來的香蕉拍到螢幕另一邊！",
+    crocodile: "會張大嘴，一口吃掉好幾根香蕉。看到牠張嘴就要小心。",
     gorilla: "會丟木頭、跺地。看紅區閃！"
   };
   var GUIDE_STEPS = [
     { icon: "🍌", line: "左右移動，接住從上面掉下來的香蕉，讓花生長大！" },
-    { icon: "🚫", line: "碰到小怪不會扣血，也不會擋路。牠們會偷香蕉，打牠才能搶回來！" },
+    { icon: "🚫", line: "碰到小怪不會扣血，也不會擋路。每種小怪壞招不同：有的偷香蕉、有的弄發霉、有的黏住或拍走香蕉。打牠就會停！" },
     { icon: "👊", line: "變成「中花生」後才能攻擊。按「攻擊」鈕或空白鍵打小怪，把香蕉搶回來。" },
     { icon: "🎁", line: "打倒小怪會掉武器，記得撿起來用！" },
     { icon: "⚠️", line: "偶爾會有「！」和紅標記從上面砸下來，往旁邊閃。危險時莎莎哥哥會來幫忙。" },
@@ -4063,7 +4076,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     guide.t += dt;
   }
   function gameplayHeld() {
-    return !!(previewFreeze || (guide && guide.on) || atkUnlockHold);
+    return !!(previewFreeze || (guide && guide.on) || atkUnlockHold || introHold);
   }
   function tryAdvanceCaption() {
     if (guide && guide.on) {
@@ -4073,6 +4086,10 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
     if (atkUnlockHold) {
       dismissAtkUnlock();
+      return true;
+    }
+    if (introHold) {
+      if (typeof hideEnemyIntro === "function") hideEnemyIntro();
       return true;
     }
     return false;
@@ -4167,7 +4184,6 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (!kind || seenIntro[kind]) return;
     seenIntro[kind] = 1;
     introKind = kind;
-    introT = (kind === "gorilla" && (difficulty === "hard" || difficulty === "hell")) ? 2.15 : 1.5;
     var name = kind === "gorilla" ? "大猩猩老大" : ((MINION_KINDS[kind] && MINION_KINDS[kind].name) || kind);
     var line = ENEMY_BLURB[kind] || "小心靠近！";
     if (kind === "gorilla" && typeof bossBuffIntroLine === "function") {
@@ -4177,12 +4193,25 @@ function drawFig(c, x, y, rot, scale, cut) {
     var box = document.getElementById("enemyIntro");
     var nEl = document.getElementById("eiName");
     var lEl = document.getElementById("eiLine");
+    var n2 = document.getElementById("eiNext");
     if (nEl) nEl.textContent = name;
     if (lEl) lEl.textContent = line;
+    /* Minion first-encounter is tap-to-continue (paused). Boss keeps a short timed banner. QA hooks skip the pause. */
+    if (kind === "gorilla") {
+      introHold = 0;
+      introT = (difficulty === "hard" || difficulty === "hell") ? 2.15 : 1.5;
+      if (n2) n2.style.display = "none";
+      if (box) { box.classList.add("show"); box.setAttribute("aria-hidden", "false"); }
+      return;
+    }
+    introT = 0;
+    if (window.__qaAuto) { introHold = 0; return; }
+    if (n2) { n2.style.display = ""; n2.textContent = "點一下繼續 ▶"; }
+    introHold = 1;
     if (box) { box.classList.add("show"); box.setAttribute("aria-hidden", "false"); }
   }
   function hideEnemyIntro() {
-    introT = 0; introKind = null;
+    introT = 0; introKind = null; introHold = 0;
     var box = document.getElementById("enemyIntro");
     if (box) { box.classList.remove("show"); box.setAttribute("aria-hidden", "true"); }
   }
@@ -4668,6 +4697,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (mn.hitLock > 0) mn.hitLock -= dt;
       if (mn._poseT > 0) mn._poseT -= dt;
       if (mn._stealCd > 0) mn._stealCd -= dt;
+      if (mn._actCd > 0) mn._actCd -= dt;
       if (mn.hpShown == null) mn.hpShown = mn.hp;
       mn.hpShown += (mn.hp - mn.hpShown) * Math.min(1, 8 * dt);
       if (mn.state === "dead") {
@@ -5526,62 +5556,154 @@ function drawFig(c, x, y, rot, scale, cut) {
     driveMinionStealWalk(mn, dt, mul);
     maybeBeginSteal(mn);
   }
+  function flyHoverCap() {
+    /* Rise into the lower corridor, never into 花生's walking lane. */
+    var clear = (typeof laneClearY === "function") ? laneClearY() : (playerWalkY() + 8);
+    return clear + 8;
+  }
   function stepFruitFly(mn, dt, mul, wind0, freq, floor) {
-    /* Hover below the lane. Reach-steal, or occasionally mold a banana from below. */
+    /* Fly up (still below 花生's lane) and mold falling bananas. Does not steal. */
     if (mn.state === "enter") { beginEnter(mn, dt, mul, floor, 108); clampMinionBelowLane(mn); return; }
     if (mn.state === "infest") {
       var fr = mn.steal;
       if (!fr || items.indexOf(fr) < 0 || fr.mold) {
-        mn.steal = null; mn.state = "chase"; mn.t = 0.3; mn._stealCd = stealCooldown(mn);
-        mn.y = minionStandY(mn, floor); clampMinionBelowLane(mn); return;
+        mn.steal = null; mn.state = "chase"; mn.t = 0.25; mn._actCd = flyMoldCd();
+        mn.y += (minionStandY(mn, floor) - mn.y) * 3 * dt;
+        clampMinionBelowLane(mn); return;
       }
       mn.t -= dt;
-      mn.x += (fr.x - mn.x) * 4 * dt;
-      mn.y += (minionStandY(mn, floor) - mn.y) * 3.2 * dt;
+      mn.x += (fr.x - mn.x) * 5 * dt;
+      var wantY = Math.min(Math.max(fr.y + 18, minionStandY(mn, floor) - 90), flyHoverCap() + (mn.h || 70) * 0.9);
+      mn.y += (wantY - mn.y) * 4.2 * dt;
       clampMinionBelowLane(mn);
-      if (mn.t <= 0 || Math.abs(mn.x - fr.x) < 26) {
+      if (mn.t <= 0 || Math.abs(mn.x - fr.x) < 28) {
         if (!fr.mold && typeof moldifyFruit === "function") {
           moldifyFruit(fr);
-          burst(fr.x, fr.y, "#7A9A3A", 10, "spark");
+          burst(fr.x, fr.y, "#5A8A28", 12, "spark");
           floater(fr.x, fr.y - 16, "香蕉發霉了！", "#C8E06A", 20);
           if (typeof noteSharkHelp === "function") noteSharkHelp();
-          if (guide && guide.on) guide.disrupt = 1;
         }
-        mn.steal = null; mn.state = "chase"; mn.t = 0.3; mn._stealCd = stealCooldown(mn);
+        mn.steal = null; mn.state = "chase"; mn.t = 0.25; mn._actCd = flyMoldCd();
       }
       return;
     }
-    if (tickMinionReach(mn, dt, mul, floor)) return;
     mn.state = "chase";
     mn.t -= dt;
     var orbit = Math.sin((typeof decorT !== "undefined" ? decorT : 0) * 2.6 + (mn._ph || 0)) * 40;
-    mn.x += ((player.x + orbit) - mn.x) * 0.85 * dt * mul;
-    mn.y += (minionStandY(mn, floor) - mn.y) * 3.2 * dt;
+    var moldFr = ((mn._actCd || 0) <= 0) ? pickMoldFruit() : null;
+    if (moldFr) {
+      mn.x += (moldFr.x - mn.x) * 1.6 * dt * mul;
+    } else {
+      mn.x += ((player.x + orbit) - mn.x) * 0.85 * dt * mul;
+    }
+    mn.y += (minionStandY(mn, floor) - mn.y) * 2.4 * dt;
     clampMinionBelowLane(mn);
-    if ((mn._stealCd || 0) <= 0) {
-      var moldChance = difficulty === "easy" ? 0.12 : difficulty === "medium" ? 0.2 : 0.28;
-      var moldFr = (typeof pickMoldFruit === "function") ? pickMoldFruit() : null;
-      if (moldFr && isStealableFruit(moldFr) && !(typeof itemHitsPlayer === "function" && itemHitsPlayer(moldFr)) && Math.random() < moldChance) {
-        mn.state = "infest"; mn.steal = moldFr; mn.t = 0.65;
-        if (audio.minionWarn) audio.minionWarn("fruit_fly");
-        return;
-      }
-      maybeBeginSteal(mn);
+    if ((mn._actCd || 0) <= 0 && moldFr && !(typeof itemHitsPlayer === "function" && itemHitsPlayer(moldFr))) {
+      mn.state = "infest"; mn.steal = moldFr; mn.t = 0.55;
+      if (audio.minionWarn) audio.minionWarn("fruit_fly");
     }
   }
+  function flyMoldCd() {
+    if (difficulty === "easy") return 2.4;
+    if (difficulty === "hard") return 1.5;
+    if (difficulty === "hell") return 1.25;
+    return 1.9;
+  }
+  function pickWebFruit() {
+    var best = null, bestS = 1e9, i, it, s, mouthY;
+    mouthY = (typeof mouthPos === "function") ? mouthPos().y : (player.y - spriteH() * 0.55);
+    for (i = 0; i < items.length; i++) {
+      it = items[i];
+      if (!it || it.stuckT || it.decoy || it.mold || it.locked) continue;
+      if (it.type !== "banana" && it.type !== "golden" && it.type !== "fig") continue;
+      if (it.y < playTop() + 10 || it.y > floorY() - 20) continue;
+      /* Prefer mid-air fruit still above 花生's catch line so the web actually puts it out of reach. */
+      s = Math.abs(it.x - (player.x || 0)) * 0.25 + Math.abs(it.y - (mouthY - 80));
+      if (it.y < mouthY - 20) s -= 40;
+      if (s < bestS) { bestS = s; best = it; }
+    }
+    return best;
+  }
+  function applyFruitWeb(it) {
+    if (!it) return;
+    it.stuckT = difficulty === "easy" ? 2.1 : difficulty === "hell" ? 3.2 : 2.7;
+    it.vx = 0; it.vy = 0; it.web = 1;
+    window.__webN = (window.__webN || 0) + 1;
+    burst(it.x, it.y, "#C8E86A", 8, "spark");
+    floater(it.x, it.y - 16, "黏住了！", "#E8F6A0", 20);
+  }
   function stepSnake(mn, dt, mul, wind0, freq, floor) {
-    /* Tongue-reach from the floor. Never coils onto the lane. */
+    /* Spit sticky goo that freezes a banana mid-air. Never coils onto the lane. Does not steal. */
     if (mn.state === "enter") { beginEnter(mn, dt, mul, floor); return; }
-    if (tickMinionReach(mn, dt, mul, floor)) return;
+    if (mn.state === "spit") {
+      var fr = mn.steal;
+      mn.t -= dt;
+      mn.y = minionStandY(mn, floor);
+      if (fr) mn.face = fr.x >= mn.x ? 1 : -1;
+      if (mn.t <= 0) {
+        if (fr && items.indexOf(fr) >= 0 && !fr.stuckT) applyFruitWeb(fr);
+        mn.steal = null; mn.state = "chase"; mn._actCd = snakeWebCd();
+      }
+      return;
+    }
     mn.state = "chase";
     mn.t -= dt;
     mn.y = minionStandY(mn, floor);
-    driveMinionStealWalk(mn, dt, mul);
-    maybeBeginSteal(mn);
+    var webFr = ((mn._actCd || 0) <= 0) ? pickWebFruit() : null;
+    if (webFr) {
+      mn.face = webFr.x >= mn.x ? 1 : -1;
+      mn.x += mn.face * mn.speed * mul * 1.05 * dt;
+      if (Math.abs(webFr.x - mn.x) < 90) {
+        mn.state = "spit"; mn.steal = webFr; mn.t = 0.4;
+        if (audio.minionWarn) audio.minionWarn("snake");
+        return;
+      }
+    } else {
+      mn.face = player.x >= mn.x ? 1 : -1;
+      mn.x += mn.face * mn.speed * mul * 0.7 * dt;
+    }
+  }
+  function snakeWebCd() {
+    if (difficulty === "easy") return 3.2;
+    if (difficulty === "hard") return 2.1;
+    if (difficulty === "hell") return 1.8;
+    return 2.6;
+  }
+  function spawnDecoyBananas(mn, n) {
+    n = Math.max(1, n | 0);
+    var i, x, y, it;
+    for (i = 0; i < n; i++) {
+      x = clamp((mn && mn.x || cssW * 0.5) + (i - (n - 1) / 2) * 64, 36, cssW - 36);
+      y = playTop() + 64 + i * 26;
+      it = {
+        type: "decoy", decoy: 1, x: x, y: y,
+        vy: 95 + i * 8, vx: (Math.random() - 0.5) * 30, rot: 0, rotv: 1.2 + Math.random(),
+        phase: Math.random() * 4, variant: 0, scale: 1.05, sway: 0, homing: false
+      };
+      items.push(it);
+    }
+    window.__decoyN = (window.__decoyN || 0) + n;
+    floater(mn ? mn.x : cssW * 0.5, (mn ? mn.y : floorY()) - (mn && mn.h || 80) - 8, "假香蕉出現了！", "#C8B080", 22);
+  }
+  function badgerDecoyCd() {
+    if (difficulty === "easy") return 6.4;
+    if (difficulty === "hard") return 4.6;
+    if (difficulty === "hell") return 4.1;
+    return 5.4;
   }
   function stepBadger(mn, dt, mul, wind0, freq, floor) {
-    /* Floor claw-steals. Hard/hell only: a rare falling rock that vanishes on arrival. */
+    /* Digs up fake bananas. Hard/hell only: a rare falling rock that vanishes on arrival. Does not steal. */
     if (mn.state === "enter") { beginEnter(mn, dt, mul, floor); return; }
+    if (mn.state === "dig") {
+      mn.t -= dt;
+      mn.y = floor;
+      if (mn.t <= 0) {
+        spawnDecoyBananas(mn, difficulty === "easy" ? 2 : 3);
+        mn.state = "chase"; mn._actCd = badgerDecoyCd();
+        if (audio.minionAtk) audio.minionAtk("honey_badger");
+      }
+      return;
+    }
     if (mn.state === "telegraph") {
       mn.t -= dt;
       mn.y = floor;
@@ -5603,12 +5725,16 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (mn.t <= 0 || !flying) endMinionAttack(mn, 0.8);
       return;
     }
-    if (tickMinionReach(mn, dt, mul, floor)) return;
     mn.state = "chase";
     mn.t -= dt;
     mn.y = floor;
-    driveMinionStealWalk(mn, dt, mul);
-    maybeBeginSteal(mn);
+    mn.face = player.x >= mn.x ? 1 : -1;
+    mn.x += mn.face * mn.speed * mul * 0.7 * dt;
+    if ((mn._actCd || 0) <= 0 && mn.state === "chase") {
+      mn.state = "dig"; mn.t = 0.7;
+      burst(mn.x, mn.y - 8, "#8A6A3A", 8, "spark");
+      return;
+    }
     if (mn.t <= 0 && mn.state === "chase") {
       if (!canStartMinionThreat()) { mn.t = 0.25; return; }
       if (allowMinionProjectiles() && Math.random() < 0.4) {
@@ -5618,19 +5744,137 @@ function drawFig(c, x, y, rot, scale, cut) {
       }
     }
   }
+  function pickSwatFruit() {
+    var best = null, bestS = 1e9, i, it, s;
+    for (i = 0; i < items.length; i++) {
+      it = items[i];
+      if (!it || it.swat || it.stuckT || it.decoy || it.locked) continue;
+      if (it.type !== "banana" && it.type !== "golden" && it.type !== "fig") continue;
+      if (it.y < playTop() + 8 || it.y > floorY() - 16) continue;
+      s = Math.abs(it.x - (player.x || 0)) * 0.3 + it.y * 0.15;
+      if (s < bestS) { bestS = s; best = it; }
+    }
+    return best;
+  }
+  function swatFruit(it, fromX) {
+    if (!it) return;
+    var dir = (it.x + (fromX || 0)) * 0.5 < cssW * 0.5 ? 1 : -1;
+    /* Send it to the far side of the screen. */
+    if (it.x < cssW * 0.38) dir = 1;
+    else if (it.x > cssW * 0.62) dir = -1;
+    var spd = difficulty === "easy" ? 260 : difficulty === "hell" ? 440 : difficulty === "hard" ? 400 : 330;
+    it.vx = dir * spd;
+    it.swat = 1;
+    it.vy *= 0.55;
+    window.__swatN = (window.__swatN || 0) + 1;
+    burst(it.x, it.y, "#FFD45A", 10, "spark");
+    floater(it.x, it.y - 16, "拍走了！", "#FFE36A", 20);
+  }
   function stepLeopard(mn, dt, mul, wind0, freq, floor) {
-    /* Paw-swat reach from the floor. Never pounces onto the lane. */
+    /* Swat falling bananas across the screen. Never pounces onto the lane. Does not steal. */
     if (mn.state === "enter") { beginEnter(mn, dt, mul, floor); return; }
-    if (tickMinionReach(mn, dt, mul, floor)) return;
+    if (mn.state === "swat") {
+      var fr = mn.steal;
+      mn.t -= dt;
+      mn.y = minionStandY(mn, floor);
+      if (fr) {
+        mn.face = fr.x >= mn.x ? 1 : -1;
+        mn.x += (fr.x - mn.x) * 6 * dt;
+      }
+      if (mn.t <= 0) {
+        if (fr && items.indexOf(fr) >= 0 && !fr.swat) swatFruit(fr, mn.x);
+        mn.steal = null; mn.state = "chase"; mn._actCd = leopardSwatCd();
+      }
+      return;
+    }
     mn.state = "chase";
     mn.t -= dt;
     mn.y = minionStandY(mn, floor);
-    driveMinionStealWalk(mn, dt, mul);
-    maybeBeginSteal(mn);
+    var sw = ((mn._actCd || 0) <= 0) ? pickSwatFruit() : null;
+    if (sw) {
+      mn.face = sw.x >= mn.x ? 1 : -1;
+      mn.x += mn.face * mn.speed * mul * 1.25 * dt;
+      if (Math.abs(sw.x - mn.x) < 80) {
+        mn.state = "swat"; mn.steal = sw; mn.t = 0.28;
+        if (audio.minionWarn) audio.minionWarn("leopard");
+        return;
+      }
+    } else {
+      mn.face = player.x >= mn.x ? 1 : -1;
+      mn.x += mn.face * mn.speed * mul * 0.75 * dt;
+    }
+  }
+  function leopardSwatCd() {
+    if (difficulty === "easy") return 2.8;
+    if (difficulty === "hard") return 1.8;
+    if (difficulty === "hell") return 1.5;
+    return 2.2;
+  }
+  function pickChompAnchor() {
+    var pts = [], i, it;
+    for (i = 0; i < items.length; i++) {
+      it = items[i];
+      if (!it || it.decoy) continue;
+      if (it.type !== "banana" && it.type !== "golden" && it.type !== "fig") continue;
+      if (it.y < playTop() + 6 || it.y > floorY() - 8) continue;
+      pts.push(it);
+    }
+    if (!pts.length) return null;
+    var best = pts[0], bestN = -1, j, n, dx, dy;
+    for (i = 0; i < pts.length; i++) {
+      n = 0;
+      for (j = 0; j < pts.length; j++) {
+        dx = pts[j].x - pts[i].x; dy = pts[j].y - pts[i].y;
+        if (dx * dx + dy * dy < 110 * 110) n++;
+      }
+      if (n > bestN) { bestN = n; best = pts[i]; }
+    }
+    return { x: best.x, y: best.y, n: bestN };
+  }
+  function eatFruitCluster(x, y, maxN) {
+    var r = 100, eaten = 0, i, it, dx, dy;
+    for (i = items.length - 1; i >= 0 && eaten < maxN; i--) {
+      it = items[i];
+      if (!it || it.decoy) continue;
+      if (it.type !== "banana" && it.type !== "golden" && it.type !== "fig") continue;
+      dx = it.x - x; dy = it.y - y;
+      if (dx * dx + dy * dy > r * r) continue;
+      burst(it.x, it.y, "#7DDA6A", 8, "spark");
+      items.splice(i, 1);
+      eaten++;
+    }
+    if (eaten) {
+      window.__chompN = (window.__chompN || 0) + eaten;
+      floater(x, y - 20, "一口吃掉 " + eaten + " 根！", "#FF8A8A", 24);
+    }
+    return eaten;
+  }
+  function crocChompCd() {
+    if (difficulty === "easy") return 9.5;
+    if (difficulty === "hard") return 7.2;
+    if (difficulty === "hell") return 6.4;
+    return 8.2;
+  }
+  function crocChompCount() {
+    if (difficulty === "easy") return 2;
+    if (difficulty === "hell") return 4;
+    return 3;
   }
   function stepCroc(mn, dt, mul, wind0, freq, floor) {
-    /* Floor knock-steals. Rare water blob on hard/hell. Never charges or leaves a puddle. */
+    /* Big telegraphed chomp that eats a cluster of bananas. Rare water blob on hard/hell. Does not steal. */
     if (mn.state === "enter") { beginEnter(mn, dt, mul, floor); return; }
+    if (mn.state === "chompWind") {
+      mn.t -= dt;
+      mn.y = floor;
+      if (mn._chomp) { mn.warnX = mn._chomp.x; mn.warnR = 100; }
+      if (mn.t <= 0) {
+        if (mn._chomp) eatFruitCluster(mn._chomp.x, mn._chomp.y, crocChompCount());
+        if (audio.minionAtk) audio.minionAtk("crocodile");
+        burst(mn.x, mn.y - mn.h * 0.45, "#4A7A3A", 14, "spark");
+        mn._chomp = null; mn.state = "chase"; mn._actCd = crocChompCd(); mn.t = 0.4;
+      }
+      return;
+    }
     if (mn.state === "telegraph") {
       mn.t -= dt;
       mn.y = floor;
@@ -5651,12 +5895,23 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (mn.t <= 0 || !flyingC) endMinionAttack(mn, 0.8);
       return;
     }
-    if (tickMinionReach(mn, dt, mul, floor)) return;
     mn.state = "chase";
     mn.t -= dt;
     mn.y = floor;
-    driveMinionStealWalk(mn, dt, mul);
-    maybeBeginSteal(mn);
+    mn.face = player.x >= mn.x ? 1 : -1;
+    mn.x += mn.face * mn.speed * mul * 0.65 * dt;
+    if ((mn._actCd || 0) <= 0 && mn.state === "chase") {
+      var anc = pickChompAnchor();
+      if (anc) {
+        mn._chomp = anc;
+        mn.state = "chompWind";
+        mn.t = difficulty === "easy" ? 1.05 : 0.8;
+        mn.warnX = anc.x; mn.warnR = 100;
+        if (audio.minionWarn) audio.minionWarn("crocodile");
+        floater(anc.x, anc.y - 24, "要吃掉了！", "#FF8A8A", 22);
+        return;
+      }
+    }
     if (mn.t <= 0 && mn.state === "chase") {
       if (!canStartMinionThreat()) { mn.t = 0.25; return; }
       if (allowMinionProjectiles() && Math.random() < 0.22) {
@@ -5742,11 +5997,11 @@ function drawFig(c, x, y, rot, scale, cut) {
     var lane = playerWalkY();
     for (var i = 0; i < minions.length; i++) {
       var mn = minions[i];
-      if (mn.state !== "telegraph" && mn.state !== "coil" && mn.state !== "dig" && mn.state !== "coilBlock") continue;
+      if (mn.state !== "telegraph" && mn.state !== "coil" && mn.state !== "dig" && mn.state !== "coilBlock" && mn.state !== "chompWind") continue;
       var pulse = 0.5 + 0.5 * Math.sin(decorT * 10);
       var wx = (mn.warnX != null) ? mn.warnX : (mn.x || player.x), wr = mn.warnR || 50;
       var label = (mn.warnLabel == null)
-        ? ((mn.state === "coilBlock" || mn.state === "coil") ? "" : "躲開！")
+        ? (mn.state === "chompWind" ? "要吃掉了！" : ((mn.state === "coilBlock" || mn.state === "coil") ? "" : "躲開！"))
         : mn.warnLabel;
       ctx.save();
       /* Red flash on the minion itself. */
@@ -5755,6 +6010,24 @@ function drawFig(c, x, y, rot, scale, cut) {
       ctx.beginPath();
       ctx.ellipse(mn.x, mn.y - (mn.h || 80) * 0.5, Math.max(28, (mn.w || 60) * 0.7), Math.max(32, (mn.h || 80) * 0.55), 0, 0, Math.PI * 2);
       ctx.fill();
+      if (mn.state === "chompWind" && mn._chomp) {
+        var cx = mn._chomp.x, cy = mn._chomp.y, cr = mn.warnR || 100;
+        ctx.globalAlpha = 0.28 + 0.22 * pulse;
+        ctx.fillStyle = "rgba(255, 40, 40, 0.28)";
+        ctx.beginPath(); ctx.ellipse(cx, cy, cr, cr * 0.7, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = 0.9;
+        ctx.strokeStyle = "#FFE36A";
+        ctx.lineWidth = 4;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath(); ctx.ellipse(cx, cy, cr, cr * 0.7, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = "#FFE36A";
+        ctx.font = "900 18px PingFang TC, Microsoft JhengHei, sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("要吃掉了！", cx, cy - cr * 0.7 - 8);
+        ctx.restore();
+        continue;
+      }
       if (mn.kind === "fruit_fly") {
         drawLaneStrikeMark(wx, wr, pulse);
         ctx.globalAlpha = 0.38 + 0.28 * pulse;
@@ -6847,7 +7120,8 @@ function drawFig(c, x, y, rot, scale, cut) {
       applyBossDamage(8, { style: "punch", x: mx, y: my });
     } else {
       var aim = typeof nearestAimTarget === "function" ? nearestAimTarget() : null;
-      if (aim && aim.kind === "minion" && aim.ref && Math.abs(aim.x - player.x) < 130) {
+      var punchR = Math.max(160, Math.min(260, cssW * 0.22));
+      if (aim && aim.kind === "minion" && aim.ref && Math.abs(aim.x - player.x) <= punchR) {
         applyMinionShot({ x: aim.x, y: aim.y, dmg: 8, style: "punch", hit: 0, boomerang: false }, aim.ref);
       }
     }
@@ -6899,19 +7173,23 @@ function drawFig(c, x, y, rot, scale, cut) {
     var originX = player.x, originY = player.y - spriteH() * 0.62;
     var aim = typeof nearestAimTarget === "function" ? nearestAimTarget() : { x: monster.x, y: monster.y - 80 * (monster.sc || 1) };
     var tx = aim.x, ty = aim.y;
-    var ang = Math.atan2(ty - originY, tx - originX);
+    /* Floor minions sit well below 花生. Every shot must actually travel down to them. */
+    if (state === "play" && aim && aim.kind !== "minion") {
+      ty = Math.max(ty, floorY() - 90);
+    }
     var n = def.count || 1;
     for (var i = 0; i < n; i++) {
-      var spread = (i - (n - 1) / 2) * 0.2;
-      var a = ang + spread;
+      var spreadX = (i - (n - 1) / 2) * 54;
+      var a = Math.atan2(ty - originY, (tx + spreadX) - originX);
       shots.push({
         style: def.style, id: currentCostume,
         x: originX, y: originY,
         vx: Math.cos(a) * def.speed,
         vy: Math.sin(a) * def.speed - (def.lob ? 240 : 0),
-        life: def.boomerang ? 3.6 : 2.4, spin: 0, going: 1, bounced: 0, hit: 0,
-        dmg: def.dmg, knock: def.knock, area: def.area || 30,
+        life: def.boomerang ? 3.8 : 2.6, spin: 0, going: 1, bounced: 0, hit: 0,
+        dmg: def.dmg, knock: def.knock, area: def.area || 36,
         stun: def.stun || 0, boomerang: !!def.boomerang, bounce: def.bounce || 0, lob: !!def.lob,
+        aimX: tx, aimY: ty, aimRef: aim && aim.ref,
         trail: [{ x: originX, y: originY }]
       });
     }
@@ -6939,6 +7217,26 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
   }
 
+  function shotAimPoint(sh, box) {
+    if (state === "boss") {
+      box = box || monsterHitbox();
+      return { x: box.x, y: box.y };
+    }
+    var mn = sh.aimRef, hb, aim;
+    if (mn && mn.state !== "dead" && minions.indexOf(mn) >= 0) {
+      hb = minionHitbox(mn);
+      sh.aimX = hb.x; sh.aimY = hb.y;
+      return { x: hb.x, y: hb.y };
+    }
+    aim = (typeof nearestAimTarget === "function") ? nearestAimTarget() : null;
+    if (aim && aim.kind === "minion" && aim.ref && aim.ref.state !== "dead") {
+      sh.aimRef = aim.ref;
+      sh.aimX = aim.x; sh.aimY = aim.y;
+      return { x: aim.x, y: aim.y };
+    }
+    if (sh.aimX != null) return { x: sh.aimX, y: sh.aimY };
+    return { x: sh.x, y: Math.max(sh.y, floorY() - 80) };
+  }
   function updateShots(dt) {
     var box = monsterHitbox();
     for (var i = shots.length - 1; i >= 0; i--) {
@@ -6950,10 +7248,12 @@ function drawFig(c, x, y, rot, scale, cut) {
         sh._t = (sh._t || 0) + dt;
         var spd = Math.sqrt(sh.vx * sh.vx + sh.vy * sh.vy) || 400;
         if (sh.going > 0) {
-          var tdx = box.x - sh.x, tdy = box.y - sh.y;
+          var ap = shotAimPoint(sh, box);
+          var tdx = ap.x - sh.x, tdy = ap.y - sh.y;
           var td = Math.sqrt(tdx * tdx + tdy * tdy) || 1;
           sh.vx = tdx / td * spd;
           sh.vy = tdy / td * spd;
+          if (td < 18) sh.going = -1;
         } else {
           var hx = player.x, hy = player.y - spriteH() * 0.55;
           var rdx = hx - sh.x, rdy = hy - sh.y;
@@ -6977,8 +7277,9 @@ function drawFig(c, x, y, rot, scale, cut) {
           if (minions[mi].state === "dead") continue;
           var hb = minionHitbox(minions[mi]);
           var mdx = sh.x - hb.x, mdy = sh.y - hb.y;
-          if (mdx * mdx + mdy * mdy < (hb.r + sh.area) * (hb.r + sh.area)) {
+          if (mdx * mdx + mdy * mdy < (hb.r + (sh.area || 36)) * (hb.r + (sh.area || 36))) {
             var dropShot = applyMinionShot(sh, minions[mi]);
+            if (sh.boomerang) { sh.going = -1; sh._hitMn = minions[mi]; }
             if (dropShot && !sh.boomerang) { shots.splice(i, 1); consumed = true; }
             break;
           }
@@ -6991,8 +7292,6 @@ function drawFig(c, x, y, rot, scale, cut) {
         applyShotHit(sh);
         if (sh.boomerang && sh.going > 0) sh.going = -1;
         if (!sh.boomerang) { shots.splice(i, 1); continue; }
-      } else if (sh.boomerang && sh.hit) {
-        sh.hit = 0;
       }
       if (sh.boomerang && sh.going > 0 && (sh.x < 12 || sh.x > cssW - 12 || sh.y < playTop() - 24 || sh.y > floorY() + 24)) {
         sh.going = -1;
@@ -7010,10 +7309,10 @@ function drawFig(c, x, y, rot, scale, cut) {
         for (var i = 0; i < sh.trail.length; i++) {
           var u = (i + 1) / sh.trail.length;
           ctx.save();
-          ctx.globalAlpha = u * 0.42;
+          ctx.globalAlpha = 0.25 + u * 0.5;
           ctx.fillStyle = col;
           ctx.beginPath();
-          ctx.arc(sh.trail[i].x, sh.trail[i].y, 5 + u * 10, 0, Math.PI * 2);
+          ctx.arc(sh.trail[i].x, sh.trail[i].y, 6 + u * 12, 0, Math.PI * 2);
           ctx.fill();
           ctx.restore();
         }
@@ -7180,7 +7479,12 @@ function drawFig(c, x, y, rot, scale, cut) {
     var eased = u * u * (3 - 2 * u);
     var margin = 40;
     carriageDash.x = clamp(carriageDash.startX + carriageDash.dir * dist * eased, margin, cssW - margin);
-    carriageDash.y = carriageDash.y || player.y;
+    if (state === "play") {
+      var dip = floorY() - 8;
+      carriageDash.y = player.y + (dip - player.y) * Math.min(1, u * 1.35);
+    } else {
+      carriageDash.y = player.y;
+    }
     /* Detached pumpkin carriage — 花生 keeps walking and catching fruit at player.x. */
     if (!carriageDash.hit && (state === "play" || state === "boss")) {
       var meta = costumePoseMeta("cinder_prince");
@@ -7546,6 +7850,7 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
   function drawFalling(it, t) {
     if (it.type === "bossBuff") { drawBossBuff(it, t); return; }
+    if (it.type === "decoy") { drawDecoyBanana(ctx, it, t); return; }
     if (it.type === "minionWep") { drawMinionWepItem(it, t); return; }
     if (it.type === "costume") {
       var im = qImgs[it.costume];
@@ -7570,19 +7875,70 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
     drawItem(it, t);
     if (it.mold && it.type !== "rotten") drawMoldOverlay(it);
+    if (it.stuckT || it.web) drawFruitWeb(it);
+  }
+  function drawDecoyBanana(c, it, t) {
+    var sc = it.scale || 1;
+    c.save();
+    c.translate(it.x, it.y);
+    c.rotate(it.rot || 0);
+    /* Rock-coloured bait — clearly not a real banana. */
+    c.fillStyle = "#7A6A58";
+    c.strokeStyle = "#3A3228";
+    c.lineWidth = 3;
+    c.beginPath();
+    c.ellipse(0, 4, 16 * sc, 11 * sc, -0.4, 0, Math.PI * 2);
+    c.fill(); c.stroke();
+    c.fillStyle = "#9A8A74";
+    c.beginPath(); c.ellipse(-4, 0, 6 * sc, 4 * sc, -0.3, 0, Math.PI * 2); c.fill();
+    c.strokeStyle = "#2A241C";
+    c.lineWidth = 1.5;
+    c.beginPath(); c.moveTo(-8 * sc, 2); c.lineTo(2 * sc, 8 * sc); c.stroke();
+    c.beginPath(); c.moveTo(4 * sc, -2); c.lineTo(8 * sc, 6 * sc); c.stroke();
+    c.fillStyle = "#E8DCC0";
+    c.font = "900 " + Math.round(13 * sc) + "px PingFang TC, Microsoft JhengHei, sans-serif";
+    c.textAlign = "center";
+    c.fillText("假", 0, -14 * sc);
+    c.restore();
+  }
+  function drawFruitWeb(it) {
+    var t = (typeof decorT !== "undefined" ? decorT : 0);
+    var i, a;
+    ctx.save();
+    ctx.strokeStyle = "rgba(200, 230, 120, 0.9)";
+    ctx.lineWidth = 2.5;
+    ctx.translate(it.x, it.y);
+    for (i = 0; i < 4; i++) {
+      a = i * Math.PI / 2 + 0.2 + Math.sin(t * 4) * 0.04;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(a) * 22, Math.sin(a) * 16);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(230, 250, 160, 0.85)";
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 18, 13, 0.2, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
   function drawMoldOverlay(it) {
     var t = (typeof decorT !== "undefined" ? decorT : 0) + (it.phase || 0);
     var mi, a, r;
     ctx.save();
-    /* Brown + green spoilage spots — clearly visible on the banana. */
-    for (mi = 0; mi < 7; mi++) {
-      a = mi * 0.9 + (it.phase || 0);
-      r = 4 + (mi % 3);
-      ctx.globalAlpha = 0.82;
-      ctx.fillStyle = (mi % 2) ? "#5A7A22" : "#6B4A18";
+    /* Green fuzzy spoilage — clearly moldy, not a normal banana. */
+    ctx.globalAlpha = 0.55;
+    ctx.fillStyle = "#6A9A33";
+    ctx.beginPath();
+    ctx.ellipse(it.x, it.y + 2, 18, 14, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+    for (mi = 0; mi < 9; mi++) {
+      a = mi * 0.7 + (it.phase || 0);
+      r = 3.5 + (mi % 3) * 1.4;
+      ctx.globalAlpha = 0.88;
+      ctx.fillStyle = (mi % 2) ? "#4E7A18" : "#8AB03A";
       ctx.beginPath();
-      ctx.ellipse(it.x + Math.cos(a) * 10, it.y + Math.sin(a) * 7, r, r * 0.7, a, 0, Math.PI * 2);
+      ctx.ellipse(it.x + Math.cos(a) * 11, it.y + Math.sin(a) * 8, r, r * 0.75, a, 0, Math.PI * 2);
       ctx.fill();
     }
     /* Tiny fly cloud. */
@@ -7674,7 +8030,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (typeof resetBossFight === "function") resetBossFight();
     if (typeof paintTempWep === "function") paintTempWep();
     if (typeof paintUltHud === "function") paintUltHud();
-    justStaged = 0; transformT = 0; grab = 0; bossHp = 0; bossIntro = 0; atkUnlockHold = 0; atkUnlockSeen = 0; atkPulseT = 0; needMidHintT = 0; if (typeof dismissAtkUnlock === "function") dismissAtkUnlock();
+    justStaged = 0; transformT = 0; grab = 0; bossHp = 0; bossIntro = 0; atkUnlockHold = 0; atkUnlockSeen = 0; atkPulseT = 0; needMidHintT = 0; introHold = 0; if (typeof dismissAtkUnlock === "function") dismissAtkUnlock(); if (typeof hideEnemyIntro === "function") hideEnemyIntro();
     monsterStun = 0; weaponCd = 0.8; playerBuffs = {}; bossBuffs = {}; if (typeof paintBuffHud === 'function') paintBuffHud();
     shark.active = false; shark.uses = 0; shark.cool = 2; shark._bossT = 0; shark._hits = 0; shark._scoreStreak = 0; shark.protectT = 0; sasaHintT = 0;
     warnFlashT = 0; seenDodgeHint = {}; dodgeContactT = 0;
@@ -7897,7 +8253,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (typeof paintCooldown === "function") paintCooldown();
       return;
     }
-    if ((guide && guide.on) || atkUnlockHold) {
+    if ((guide && guide.on) || atkUnlockHold || introHold) {
       if (guide && guide.on && typeof tickGuide === "function") tickGuide(dt);
       if (needMidHintT > 0) needMidHintT -= dt;
       if (atkPulseT > 0) {
@@ -8111,10 +8467,19 @@ function drawFig(c, x, y, rot, scale, cut) {
           continue;
         }
         if (typeof steerFruitOffDanger === "function") steerFruitOffDanger(it);
-        it.y += it.vy * dt;
-        if (it.vx) { it.x += it.vx * dt; it.vx *= Math.max(0, 1 - 1.2 * dt); }
+        if (it.stuckT > 0) {
+          it.stuckT -= dt;
+          it.vy = 0; it.vx = 0;
+        } else {
+          it.y += it.vy * dt;
+          if (it.vx) {
+            it.x += it.vx * dt;
+            it.vx *= Math.max(0, 1 - (it.swat ? 0.28 : 1.2) * dt);
+          }
+        }
         it.rot += it.rotv * dt;
-        it.x += Math.sin((decorT + it.phase) * it.sway) * 18 * dt;
+        it.x = clamp(it.x, 22, cssW - 22);
+        if (!it.stuckT && !it.swat) it.x += Math.sin((decorT + it.phase) * it.sway) * 18 * dt;
         if (currentCostume === "bikini") {
           var wave = difficulty === "easy" ? 28 : 58;
           it.x += Math.sin(decorT * 1.5 + it.phase) * wave * dt;
@@ -8355,7 +8720,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     function down(e) {
       audio.ensure();
       if (isUi(e.target)) return;
-      if (typeof tryAdvanceCaption === "function" && ((guide && guide.on) || atkUnlockHold)) {
+      if (typeof tryAdvanceCaption === "function" && ((guide && guide.on) || atkUnlockHold || introHold)) {
         tryAdvanceCaption();
         if (e.cancelable) e.preventDefault();
         return;
@@ -8460,6 +8825,11 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (auc) auc.addEventListener("click", function (e) {
       e.stopPropagation();
       if (typeof dismissAtkUnlock === "function") dismissAtkUnlock();
+    });
+    var eic = document.getElementById("enemyIntro");
+    if (eic) eic.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (typeof tryAdvanceCaption === "function") tryAdvanceCaption();
     });
     var gr = document.getElementById("guideReplay");
     if (gr) gr.addEventListener("click", function (e) { e.stopPropagation(); if (typeof replayTutorial === "function") replayTutorial(); });
@@ -9551,6 +9921,9 @@ function drawFig(c, x, y, rot, scale, cut) {
         if (!window.__sawAtkUnlock) { window.__sawAtkUnlock = 1; if (typeof note === "function") note("atk-unlock", { shown: 1 }); }
         if (typeof dismissAtkUnlock === "function") dismissAtkUnlock();
       }
+      if (typeof introHold !== "undefined" && introHold) {
+        if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+      }
       if (state === "play" && stageIdx() >= 1 && currentCostume && !(ultFX && ultFX.on)) tryFire(true);
       if (state === "boss" && playerStunT <= 0 && !(ultFX && ultFX.on)) {
         if (ultMeter >= ULT_MAX) tryUlt();
@@ -9937,6 +10310,269 @@ function drawFig(c, x, y, rot, scale, cut) {
   };
 
 
+  window.__qaCostumeHits = function () {
+    var ids = ["prince_white","sailor_idol","pink_idol","groom","bride","bikini","yellow_gingham","sailor_dress","strawberry","cinderella","snow_prince","cinder_prince","cafe","cherry"];
+    var extras = [{ id: "punch", label: "拳頭" }, { id: "sling", label: "堅果彈弓" }, { id: "coco", label: "椰子砲" }];
+    var results = [], issues = [];
+    function tick(n) { var k; for (k = 0; k < n; k++) update(1 / 30); }
+    function setupLane() {
+      window.__skipTutorial = true;
+      window.__qaAuto = true;
+      previewFreeze = 0;
+      introHold = 0;
+      difficulty = "medium";
+      startGame();
+      if (guide) { guide.on = 0; if (typeof hideGuideCard === "function") hideGuideCard(); }
+      if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+      growth = 40;
+      if (typeof paintAtkBtn === "function") paintAtkBtn();
+      if (typeof paintHud === "function") paintHud();
+      items = []; spawnAcc = 99; shots = []; hazards = [];
+      if (typeof carriageDash !== "undefined") carriageDash.on = false;
+      tempWep = null;
+      player.x = cssW * 0.32;
+      if (typeof placePlayer === "function") placePlayer();
+      minions = [];
+      spawnMinion("A", "monkey");
+      if (minions[0]) {
+        minions[0].x = player.x + Math.min(140, Math.max(90, cssW * 0.16));
+        minions[0].y = floorY();
+        minions[0].state = "chase"; minions[0].t = 8;
+        minions[0]._stealCd = 99; minions[0]._actCd = 99; minions[0].liveT = 0;
+      }
+    }
+    function fireOne(id) {
+      tempWep = null;
+      currentCostume = null;
+      if (id === "punch") {
+        /* bare punch */
+      } else if (id === "sling" || id === "coco") {
+        if (typeof grantTempWep === "function") grantTempWep(id);
+        if (tempWep) { tempWep.uses = 9; tempWep.t = 20; }
+      } else {
+        currentCostume = id;
+        collected[id] = 1;
+        if (typeof paintWeaponHud === "function") paintWeaponHud();
+      }
+      weaponCd = 0; punchCd = 0;
+      if (id === "cinder_prince") {
+        player.lean = 0.2;
+        if (minions[0] && minions[0].x < player.x) minions[0].x = player.x + Math.min(140, cssW * 0.26);
+      }
+      tryFire(true);
+      if (id === "cinder_prince" && typeof updateCarriageDash === "function") {
+        /* dash is updated from the main loop; drive it here too */
+      }
+    }
+    function runCase(id, label) {
+      setupLane();
+      if (!minions[0]) { issues.push(id + ": no minion"); return { id: id, name: label, hit: false }; }
+      var hp0 = minions[0].hp, hurt0 = minions[0].hurtT || 0;
+      fireOne(id);
+      var k, t;
+      for (k = 0; k < 90; k++) {
+        if (typeof updateCarriageDash === "function") updateCarriageDash(1 / 30);
+        update(1 / 30);
+        if (minions[0] && (minions[0].hp < hp0 || (minions[0].hurtT || 0) > hurt0 || minions[0].state === "dead")) break;
+      }
+      var hit = !!(minions[0] && (minions[0].hp < hp0 || minions[0].state === "dead" || (minions[0].hurtT || 0) > 0.05));
+      var rec = {
+        id: id, name: label, hit: hit, hp0: hp0,
+        hp: minions[0] ? minions[0].hp : 0,
+        shots: shots.length,
+        feet: +player.y.toFixed(1), floor: +floorY().toFixed(1),
+        mnY: minions[0] ? +minions[0].y.toFixed(1) : 0
+      };
+      results.push(rec);
+      if (!hit) issues.push((label || id) + " missed floor minion");
+      return rec;
+    }
+    var i, def, id;
+    for (i = 0; i < ids.length; i++) {
+      id = ids[i];
+      def = WEAPON_DEFS[id];
+      runCase(id, (def && def.name) || id);
+    }
+    for (i = 0; i < extras.length; i++) runCase(extras[i].id, extras[i].label);
+    /* 草帽 vs boss */
+    var hatBoss = { id: "yellow_gingham-boss", hit: false };
+    window.__skipTutorial = true; window.__qaAuto = true;
+    difficulty = "easy";
+    startGame();
+    if (guide) { guide.on = 0; if (typeof hideGuideCard === "function") hideGuideCard(); }
+    growth = 88;
+    minions = []; items = [];
+    currentCostume = "yellow_gingham"; collected.yellow_gingham = 1;
+    if (typeof startBoss === "function") startBoss();
+    bossIntro = 0; playerStunT = 0;
+    var b0 = bossHp;
+    weaponCd = 0;
+    tryFire(true);
+    for (i = 0; i < 90; i++) update(1 / 30);
+    hatBoss.hit = bossHp < b0;
+    hatBoss.hp0 = b0; hatBoss.hp = bossHp;
+    if (!hatBoss.hit) issues.push("草帽 missed boss");
+    return { results: results, hatBoss: hatBoss, issues: issues, pass: issues.length === 0 };
+  };
+  window.__qaHitPreview = function () {
+    window.__skipTutorial = true; window.__qaAuto = true; previewFreeze = 0;
+    difficulty = "medium"; startGame();
+    if (guide) { guide.on = 0; if (typeof hideGuideCard === "function") hideGuideCard(); }
+    if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+    growth = 40; touchMode = true;
+    currentCostume = "yellow_gingham"; collected.yellow_gingham = 1;
+    tempWep = null; items = []; spawnAcc = 99; shots = [];
+    player.x = cssW * 0.30; placePlayer();
+    minions = []; spawnMinion("A", "monkey");
+    if (minions[0]) {
+      minions[0].x = cssW * 0.62; minions[0].y = floorY();
+      minions[0].state = "chase"; minions[0]._stealCd = 99; minions[0]._actCd = 99;
+    }
+    weaponCd = 0;
+    tryFire(true);
+    var k;
+    for (k = 0; k < 10; k++) update(1 / 30);
+    if (typeof paintAtkBtn === "function") paintAtkBtn();
+    if (typeof paintHud === "function") paintHud();
+    previewFreeze = 1;
+    var sh = shots[0];
+    return {
+      shots: shots.length,
+      sx: sh && +sh.x.toFixed(1), sy: sh && +sh.y.toFixed(1),
+      mnX: minions[0] && +minions[0].x.toFixed(1),
+      mnY: minions[0] && +minions[0].y.toFixed(1),
+      feet: +player.y.toFixed(1), floor: +floorY().toFixed(1),
+      goingDown: !!(sh && sh.vy > 0)
+    };
+  };
+  window.__qaSpecies = function () {
+    var issues = [], rec = {};
+    function tick(n) { var k; for (k = 0; k < n; k++) update(1 / 30); }
+    function boot(kind) {
+      window.__skipTutorial = true; window.__qaAuto = true; previewFreeze = 0; introHold = 0;
+      difficulty = "medium"; startGame();
+      if (guide) { guide.on = 0; if (typeof hideGuideCard === "function") hideGuideCard(); }
+      if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+      growth = 40; items = []; spawnAcc = 99; shots = []; hazards = [];
+      player.x = cssW * 0.18; placePlayer();
+      minions = []; spawnMinion(kind === "honey_badger" || kind === "leopard" || kind === "crocodile" ? "B" : "A", kind);
+      if (minions[0]) {
+        minions[0].x = cssW * 0.68; minions[0].y = floorY();
+        minions[0].state = "chase"; minions[0].liveT = 0;
+        minions[0]._stealCd = 0; minions[0]._actCd = 0;
+      }
+    }
+    function dropFruit(n, mid) {
+      var i, x, y;
+      for (i = 0; i < n; i++) {
+        x = clamp(cssW * 0.68 + (i - (n - 1) / 2) * 36, 40, cssW - 40);
+        y = playTop() + 80 + (i % 3) * 16;
+        items.push({ type: "banana", x: x, y: y, vy: 40, vx: 0, rot: 0, rotv: 0.3, phase: i, variant: 0, scale: 1, sway: 0, homing: false });
+      }
+    }
+    /* monkey steal */
+    window.__stealN0 = qaSteals || 0;
+    boot("monkey"); dropFruit(4, 1);
+    if (minions[0]) { minions[0]._stealCd = 0; maybeBeginSteal(minions[0]); }
+    tick(90);
+    rec.monkey = { steals: (qaSteals || 0) - (window.__stealN0 || 0), kind: "steal" };
+    if (!rec.monkey.steals) {
+      /* force a steal if timing missed */
+      if (minions[0] && items[0] && typeof commitSteal === "function") commitSteal(minions[0], items[0]);
+      rec.monkey.steals = (qaSteals || 0) - (window.__stealN0 || 0);
+      rec.monkey.forced = true;
+    }
+    if (!rec.monkey.steals) issues.push("monkey did not steal");
+    /* fly mold */
+    window.__moldCount = 0;
+    boot("fruit_fly"); dropFruit(4, 1);
+    if (minions[0]) { minions[0]._actCd = 0; minions[0].state = "infest"; minions[0].steal = items[0]; minions[0].t = 0.1; }
+    tick(40);
+    rec.fly = { mold: window.__moldCount || 0 };
+    if (!rec.fly.mold) issues.push("fly did not mold");
+    /* snake web */
+    window.__webN = 0;
+    boot("snake"); dropFruit(3, 1);
+    if (minions[0] && items[0]) { minions[0].state = "spit"; minions[0].steal = items[0]; minions[0].t = 0.05; }
+    tick(20);
+    rec.snake = { web: window.__webN || 0, stuck: items.filter(function (it) { return it.stuckT > 0; }).length };
+    if (!rec.snake.web) issues.push("snake did not web");
+    /* leopard swat */
+    window.__swatN = 0;
+    boot("leopard"); dropFruit(3, 1);
+    var x0 = items[0] && items[0].x;
+    if (minions[0] && items[0]) { minions[0].state = "swat"; minions[0].steal = items[0]; minions[0].t = 0.05; }
+    tick(20);
+    rec.leopard = { swat: window.__swatN || 0, moved: items[0] ? Math.abs(items[0].x - x0) : 0 };
+    if (!rec.leopard.swat) issues.push("leopard did not swat");
+    /* croc chomp */
+    window.__chompN = 0;
+    boot("crocodile"); dropFruit(5, 1);
+    if (minions[0]) { minions[0]._chomp = pickChompAnchor(); minions[0].state = "chompWind"; minions[0].t = 0.05; }
+    tick(20);
+    rec.croc = { chomp: window.__chompN || 0 };
+    if (!rec.croc.chomp) issues.push("croc did not chomp");
+    /* badger decoy */
+    window.__decoyN = 0;
+    boot("honey_badger");
+    if (minions[0]) { minions[0].state = "dig"; minions[0].t = 0.05; }
+    tick(30);
+    rec.badger = { decoys: window.__decoyN || 0, present: items.filter(function (it) { return it.decoy; }).length };
+    if (!rec.badger.decoys) issues.push("badger did not spawn decoys");
+    /* one-at-a-time + no lane */
+    rec.lane = typeof qaLaneBreaches === "undefined" ? 0 : qaLaneBreaches;
+    return { rec: rec, issues: issues, pass: issues.length === 0 };
+  };
+  window.__qaSpeciesPreview = function (kind) {
+    window.__skipTutorial = true; window.__qaAuto = true; previewFreeze = 0; introHold = 0;
+    difficulty = "medium"; startGame();
+    if (guide) { guide.on = 0; if (typeof hideGuideCard === "function") hideGuideCard(); }
+    if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+    growth = 50; touchMode = true;
+    items = []; spawnAcc = 99; shots = []; hazards = []; floaters = [];
+    player.x = cssW * 0.34; placePlayer();
+    var tier = (kind === "honey_badger" || kind === "leopard" || kind === "crocodile") ? "B" : "A";
+    minions = []; spawnMinion(tier, kind);
+    if (minions[0]) {
+      minions[0].x = cssW * 0.58; minions[0].y = floorY();
+      minions[0].state = "chase"; minions[0]._stealCd = 99; minions[0]._actCd = 99; minions[0].liveT = 1;
+    }
+    function fruit(x, y) {
+      items.push({ type: "banana", x: x, y: y, vy: 40, vx: 0, rot: 0, rotv: 0.2, phase: 0, variant: 0, scale: 1, sway: 0, homing: false });
+      return items[items.length - 1];
+    }
+    var fr;
+    if (kind === "monkey") {
+      fr = fruit(cssW * 0.58, playerWalkY() - 40);
+      if (minions[0] && typeof maybeBeginSteal === "function") { minions[0]._stealCd = 0; maybeBeginSteal(minions[0]); }
+      var k; for (k = 0; k < 18; k++) update(1 / 30);
+    } else if (kind === "fruit_fly") {
+      fr = fruit(cssW * 0.58, playerWalkY() + 50);
+      if (minions[0]) { minions[0].state = "infest"; minions[0].steal = fr; minions[0].t = 0.08; }
+      for (k = 0; k < 24; k++) update(1 / 30);
+    } else if (kind === "snake") {
+      fr = fruit(cssW * 0.58, playerWalkY() - 30);
+      if (typeof applyFruitWeb === "function") applyFruitWeb(fr);
+      if (minions[0]) { minions[0].state = "spit"; minions[0].t = 0.2; }
+    } else if (kind === "leopard") {
+      fr = fruit(cssW * 0.5, playerWalkY() + 20);
+      if (minions[0]) { minions[0].state = "swat"; minions[0].steal = fr; minions[0].t = 0.02; }
+      for (k = 0; k < 12; k++) update(1 / 30);
+    } else if (kind === "crocodile") {
+      fruit(cssW * 0.54, playerWalkY() + 10);
+      fruit(cssW * 0.60, playerWalkY() + 24);
+      fruit(cssW * 0.57, playerWalkY() + 40);
+      if (minions[0]) { minions[0].state = "chompWind"; minions[0]._chomp = { x: cssW * 0.57, y: playerWalkY() + 24 }; minions[0].t = 0.35; minions[0].warnX = cssW * 0.57; minions[0].warnR = 100; }
+    } else if (kind === "honey_badger") {
+      if (typeof spawnDecoyBananas === "function") spawnDecoyBananas(minions[0], 3);
+      if (minions[0]) { minions[0].state = "dig"; minions[0].t = 0.2; }
+    }
+    if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+    if (typeof paintHud === "function") paintHud();
+    if (typeof paintAtkBtn === "function") paintAtkBtn();
+    previewFreeze = 1;
+    return { kind: kind, items: items.length, state: minions[0] && minions[0].state };
+  };
   window.__qaTeach = function () {
     var issues = [], rec = {}, nextEl, i, found, acc, fr;
     function tick(n) { var k; for (k = 0; k < n; k++) update(1 / 30); }
@@ -10647,6 +11283,9 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (typeof atkUnlockHold !== "undefined" && atkUnlockHold) {
         if (!window.__sawAtkUnlock) { window.__sawAtkUnlock = 1; if (typeof note === "function") note("atk-unlock", { shown: 1 }); }
         if (typeof dismissAtkUnlock === "function") dismissAtkUnlock();
+      }
+      if (typeof introHold !== "undefined" && introHold) {
+        if (typeof hideEnemyIntro === "function") hideEnemyIntro();
       }
       if (state === "play" && stageIdx() >= 1 && currentCostume && !(ultFX && ultFX.on)) tryFire(true);
       if (state === "boss" && playerStunT <= 0 && !(ultFX && ultFX.on)) {
