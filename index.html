@@ -342,7 +342,7 @@
     #costumeBanner {
       position: absolute; left: 50%; top: calc(var(--hud-h) + env(safe-area-inset-top, 0px) + 10px);
       transform: translateX(-50%) translateY(-8px);
-      z-index: 8; pointer-events: none;
+      z-index: 15; pointer-events: none;
       min-width: min(92vw, 420px); max-width: 92vw;
       background: rgba(8, 28, 22, 0.92);
       border: 3px solid var(--ikea-yellow);
@@ -352,7 +352,12 @@
       opacity: 0; visibility: hidden;
       transition: opacity 0.25s ease, transform 0.25s ease, visibility 0.25s;
     }
-    #costumeBanner.show { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); }
+    #costumeBanner.show { opacity: 1; visibility: visible; transform: translateX(-50%) translateY(0); pointer-events: auto; }
+    #costumeBanner:not(.show) { transition: none; }
+    #costumeBanner .cb-next {
+      margin-top: 8px; font-size: 16px; font-weight: 900; color: var(--ikea-yellow);
+      animation: guideNextPulse 1.05s ease-in-out infinite;
+    }
     #costumeBanner .cb-name { font-size: 18px; font-weight: 900; color: var(--ikea-yellow); }
     #costumeBanner .cb-wpn { font-size: 14px; font-weight: 800; margin-top: 2px; }
     #costumeBanner .cb-fx, #costumeBanner .cb-twist { font-size: 12px; margin-top: 2px; color: #F4EED8; }
@@ -552,6 +557,7 @@
       <div class="cb-wpn"></div>
       <div class="cb-fx"></div>
       <div class="cb-twist"></div>
+      <div class="cb-next">點一下繼續 ▶</div>
     </div>
     <div id="atkCallout" aria-hidden="true">按這裡攻擊！</div>
     <div id="deskAtk" aria-hidden="true"><span class="atk-cd" aria-hidden="true"></span><span class="desk-k">空白鍵</span></div>
@@ -2644,24 +2650,42 @@ function drawFig(c, x, y, rot, scale, cut) {
   function starBar(n) { return "★".repeat(n) + "☆".repeat(Math.max(0, 5 - n)); }
   function showCostumeBanner(c) {
     if (!bannerEl || !c) return;
-    var def = WEAPON_DEFS[c.id];
-    var tw = COSTUME_TWISTS[c.id];
-    var sc = COSTUME_SCENES[c.id];
-    bannerEl.querySelector(".cb-name").textContent = c.name;
-    bannerEl.querySelector(".cb-wpn").textContent = def ? ("武器：" + def.name) : "";
-    bannerEl.querySelector(".cb-fx").textContent = def && WEAPON_LINES[c.id] ? ("效果：" + WEAPON_LINES[c.id]) : "";
-    bannerEl.querySelector(".cb-twist").textContent = (sc && tw)
-      ? (sc.scene + "｜" + tw.name + "：" + tw.line)
-      : (tw ? tw.line : "");
-    bannerEl.classList.add("show");
-    bannerEl.setAttribute("aria-hidden", "false");
-    bannerT = 2.6;
+    function paintBanner() {
+      var def = WEAPON_DEFS[c.id];
+      var tw = COSTUME_TWISTS[c.id];
+      var sc = COSTUME_SCENES[c.id];
+      bannerEl.querySelector(".cb-name").textContent = c.name;
+      bannerEl.querySelector(".cb-wpn").textContent = def ? ("武器：" + def.name) : "";
+      bannerEl.querySelector(".cb-fx").textContent = def && WEAPON_LINES[c.id] ? ("效果：" + WEAPON_LINES[c.id]) : "";
+      bannerEl.querySelector(".cb-twist").textContent = (sc && tw)
+        ? (sc.scene + "｜" + tw.name + "：" + tw.line)
+        : (tw ? tw.line : "");
+      var next = bannerEl.querySelector(".cb-next");
+      bannerEl.classList.add("show");
+      bannerEl.setAttribute("aria-hidden", "false");
+      /* GUIDE_V3_PAUSE: player cards pause the world and wait for a tap. Auto-bots keep the old timed fade. */
+      if (window.__qaAuto) {
+        costumeHold = 0;
+        if (bannerT <= 0) bannerT = 2.6;
+        if (next) next.style.display = "none";
+      } else {
+        costumeHold = 1;
+        bannerT = 0;
+        if (next) next.style.display = "";
+      }
+    }
+    if (!window.__qaAuto && typeof otherCardUp === "function" && otherCardUp("costume")) {
+      cardQueue.push({ kind: "costume", show: paintBanner });
+      return;
+    }
+    paintBanner();
   }
   function hideCostumeBanner() {
     if (!bannerEl) return;
     bannerEl.classList.remove("show");
     bannerEl.setAttribute("aria-hidden", "true");
     bannerT = 0;
+    costumeHold = 0;
   }
   function buildBook() {
     bookGrid.innerHTML = "";
@@ -3924,6 +3948,8 @@ function drawFig(c, x, y, rot, scale, cut) {
   var guide = { on: 0, step: 0, force: 0, moved: 0, ate: 0, startX: 0, t: 0, dodged: 0, hit: 0, picked: 0, disrupt: 0, bossDodge: 0 };
   var atkUnlockHold = 0, atkUnlockSeen = 0, atkPulseT = 0, needMidHintT = 0;
   var introHold = 0;
+  var costumeHold = 0;
+  var cardQueue = [];
   var seenIntro = {};
   var introT = 0;
   var introKind = null;
@@ -4091,7 +4117,33 @@ function drawFig(c, x, y, rot, scale, cut) {
     guide.t += dt;
   }
   function gameplayHeld() {
-    return !!(previewFreeze || (guide && guide.on) || atkUnlockHold || introHold);
+    return !!(previewFreeze || (guide && guide.on) || atkUnlockHold || introHold || costumeHold || (typeof ultFX !== "undefined" && ultFX && ultFX.on));
+  }
+  function otherCardUp(except) {
+    if (except !== "unlock" && atkUnlockHold) return true;
+    if (except !== "intro" && introHold) return true;
+    if (except !== "costume" && costumeHold) return true;
+    if (guide && guide.on) return true;
+    if (typeof ultFX !== "undefined" && ultFX && ultFX.on) return true;
+    return false;
+  }
+  function clearCardQueue() {
+    cardQueue = [];
+    costumeHold = 0;
+    if (typeof hideCostumeBanner === "function") hideCostumeBanner();
+  }
+  function flushCardQueue() {
+    if (state !== "play" && state !== "boss") {
+      cardQueue = [];
+      return;
+    }
+    if (otherCardUp(null)) return;
+    while (cardQueue.length) {
+      if (otherCardUp(null)) return;
+      var next = cardQueue.shift();
+      if (next && typeof next.show === "function") next.show();
+      if (otherCardUp(null)) return;
+    }
   }
   function tryAdvanceCaption() {
     if (guide && guide.on) {
@@ -4099,12 +4151,19 @@ function drawFig(c, x, y, rot, scale, cut) {
       advanceGuide();
       return true;
     }
+    var dismissed = false;
     if (atkUnlockHold) {
       dismissAtkUnlock();
-      return true;
-    }
-    if (introHold) {
+      dismissed = true;
+    } else if (introHold) {
       if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+      dismissed = true;
+    } else if (costumeHold) {
+      if (typeof hideCostumeBanner === "function") hideCostumeBanner();
+      dismissed = true;
+    }
+    if (dismissed) {
+      if (typeof flushCardQueue === "function") flushCardQueue();
       return true;
     }
     return false;
@@ -4143,14 +4202,20 @@ function drawFig(c, x, y, rot, scale, cut) {
     startAtkBtnPulse(10);
     if (typeof paintAtkBtn === "function") paintAtkBtn();
     if (window.__qaAuto || window.__skipTutorial) return;
-    if (typeof hideEnemyIntro === "function") hideEnemyIntro();
-    atkUnlockHold = 1;
-    var card = document.getElementById("atkUnlockCard");
-    if (card) {
-      card.classList.add("show");
-      card.setAttribute("aria-hidden", "false");
+    function paintUnlock() {
+      atkUnlockHold = 1;
+      var card = document.getElementById("atkUnlockCard");
+      if (card) {
+        card.classList.add("show");
+        card.setAttribute("aria-hidden", "false");
+      }
+      document.body.classList.toggle("desk-atk", typeof isTouchUi === "function" ? !isTouchUi() : false);
     }
-    document.body.classList.toggle("desk-atk", typeof isTouchUi === "function" ? !isTouchUi() : false);
+    if (typeof otherCardUp === "function" && otherCardUp("unlock")) {
+      cardQueue.push({ kind: "unlock", show: paintUnlock });
+      return;
+    }
+    paintUnlock();
   }
   function dismissAtkUnlock() {
     atkUnlockHold = 0;
@@ -4198,32 +4263,38 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (guide && guide.on) return;
     if (!kind || seenIntro[kind]) return;
     seenIntro[kind] = 1;
-    introKind = kind;
-    var name = kind === "gorilla" ? "大猩猩老大" : ((MINION_KINDS[kind] && MINION_KINDS[kind].name) || kind);
-    var line = ENEMY_BLURB[kind] || "小心靠近！";
-    if (kind === "gorilla" && typeof bossBuffIntroLine === "function") {
-      var extra = bossBuffIntroLine();
-      if (extra) line = extra;
-    }
-    var box = document.getElementById("enemyIntro");
-    var nEl = document.getElementById("eiName");
-    var lEl = document.getElementById("eiLine");
-    var n2 = document.getElementById("eiNext");
-    if (nEl) nEl.textContent = name;
-    if (lEl) lEl.textContent = line;
-    /* Minion first-encounter is tap-to-continue (paused). Boss keeps a short timed banner. QA hooks skip the pause. */
-    if (kind === "gorilla") {
-      introHold = 0;
-      introT = (difficulty === "hard" || difficulty === "hell") ? 2.15 : 1.5;
-      if (n2) n2.style.display = "none";
+    function paintIntro() {
+      introKind = kind;
+      var name = kind === "gorilla" ? "大猩猩老大" : ((MINION_KINDS[kind] && MINION_KINDS[kind].name) || kind);
+      var line = ENEMY_BLURB[kind] || "小心靠近！";
+      if (kind === "gorilla" && typeof bossBuffIntroLine === "function") {
+        var extra = bossBuffIntroLine();
+        if (extra) line = extra;
+      }
+      var box = document.getElementById("enemyIntro");
+      var nEl = document.getElementById("eiName");
+      var lEl = document.getElementById("eiLine");
+      var n2 = document.getElementById("eiNext");
+      if (nEl) nEl.textContent = name;
+      if (lEl) lEl.textContent = line;
+      introT = 0;
+      if (window.__qaAuto) {
+        introHold = 0;
+        if (n2) n2.style.display = "none";
+        if (box) { box.classList.add("show"); box.setAttribute("aria-hidden", "false"); }
+        introT = (kind === "gorilla") ? ((difficulty === "hard" || difficulty === "hell") ? 2.15 : 1.5) : 1.5;
+        return;
+      }
+      if (n2) { n2.style.display = ""; n2.textContent = "點一下繼續 ▶"; }
+      introHold = 1;
       if (box) { box.classList.add("show"); box.setAttribute("aria-hidden", "false"); }
+    }
+    /* GUIDE_V3_PAUSE: queue behind another covering card or the 大招 so they never overlap. */
+    if (!window.__qaAuto && typeof otherCardUp === "function" && otherCardUp("intro")) {
+      cardQueue.push({ kind: "intro", show: paintIntro });
       return;
     }
-    introT = 0;
-    if (window.__qaAuto) { introHold = 0; return; }
-    if (n2) { n2.style.display = ""; n2.textContent = "點一下繼續 ▶"; }
-    introHold = 1;
-    if (box) { box.classList.add("show"); box.setAttribute("aria-hidden", "false"); }
+    paintIntro();
   }
   function hideEnemyIntro() {
     introT = 0; introKind = null; introHold = 0;
@@ -7432,14 +7503,11 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
 
   function tryFire(manual) {
-    if (guide && guide.on) {
+    if (guide && guide.on || atkUnlockHold || introHold || costumeHold) {
       if (manual && typeof tryAdvanceCaption === "function") tryAdvanceCaption();
       return;
     }
-    if (atkUnlockHold) {
-      if (manual && typeof dismissAtkUnlock === "function") dismissAtkUnlock();
-      return;
-    }
+    if (typeof ultFX !== "undefined" && ultFX && ultFX.on) return;
     if (state === "play" && typeof stageIdx === "function" && stageIdx() < 1) {
       if (manual && typeof showNeedMidPeanutHint === "function") showNeedMidPeanutHint();
       return;
@@ -8370,7 +8438,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (typeof resetBossFight === "function") resetBossFight();
     if (typeof paintTempWep === "function") paintTempWep();
     if (typeof paintUltHud === "function") paintUltHud();
-    justStaged = 0; transformT = 0; grab = 0; bossHp = 0; bossIntro = 0; atkUnlockHold = 0; atkUnlockSeen = 0; atkPulseT = 0; needMidHintT = 0; introHold = 0; if (typeof dismissAtkUnlock === "function") dismissAtkUnlock(); if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+    justStaged = 0; transformT = 0; grab = 0; bossHp = 0; bossIntro = 0; atkUnlockHold = 0; atkUnlockSeen = 0; atkPulseT = 0; needMidHintT = 0; introHold = 0; costumeHold = 0; cardQueue = []; if (typeof dismissAtkUnlock === "function") dismissAtkUnlock(); if (typeof hideEnemyIntro === "function") hideEnemyIntro(); if (typeof hideCostumeBanner === "function") hideCostumeBanner();
     monsterStun = 0; weaponCd = 0.8; playerBuffs = {}; bossBuffs = {}; if (typeof paintBuffHud === 'function') paintBuffHud();
     shark.active = false; shark.uses = 0; shark.cool = 2; shark._bossT = 0; shark._hits = 0; shark._scoreStreak = 0; shark.protectT = 0; sasaHintT = 0;
     warnFlashT = 0; seenDodgeHint = {}; dodgeContactT = 0;
@@ -8456,8 +8524,8 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
     if (atkCallout) atkCallout.classList.remove("show");
     if (tempWepEl) tempWepEl.classList.remove("show");
-    var ban = document.getElementById("costumeBanner");
-    if (ban) ban.classList.remove("show");
+    if (typeof clearCardQueue === "function") clearCardQueue();
+    else if (typeof hideCostumeBanner === "function") hideCostumeBanner();
     atkPulseT = 0;
     needMidHintT = 0;
     if (typeof stopAtkBtnPulse === "function") stopAtkBtnPulse();
@@ -8662,7 +8730,29 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (typeof paintCooldown === "function") paintCooldown();
       return;
     }
-    if ((guide && guide.on) || atkUnlockHold || introHold) {
+    /* GUIDE_V3_PAUSE: freeze the world during covering cards and the 大招. */
+    if (typeof ultFX !== "undefined" && ultFX.on) {
+      ultFX.t += dt;
+      if (typeof tickUltFX === "function") tickUltFX();
+      if (punchT > 0) punchT -= dt;
+      if (player && typeof playerWalkY === "function") player.y = playerWalkY();
+      if (player) {
+        player.nextBlink = (player.nextBlink || 1) - dt;
+        if (player.nextBlink <= 0) { player.blink = 0.16; player.nextBlink = 3; }
+        if (player.blink > 0) player.blink -= dt;
+      }
+      if (typeof hitFlashT !== "undefined" && hitFlashT > 0) hitFlashT -= dt;
+      if (typeof warnFlashT !== "undefined" && warnFlashT > 0) warnFlashT -= dt;
+      if (typeof shake !== "undefined" && shake > 0) shake -= dt;
+      if (typeof paintCooldown === "function") paintCooldown();
+      if (ultFX.on) return;
+      if (typeof flushCardQueue === "function") flushCardQueue();
+      if ((guide && guide.on) || atkUnlockHold || introHold || costumeHold) {
+        if (typeof paintCooldown === "function") paintCooldown();
+        return;
+      }
+    }
+    if ((guide && guide.on) || atkUnlockHold || introHold || costumeHold) {
       if (guide && guide.on && typeof tickGuide === "function") tickGuide(dt);
       if (needMidHintT > 0) needMidHintT -= dt;
       if (atkPulseT > 0) {
@@ -8677,11 +8767,6 @@ function drawFig(c, x, y, rot, scale, cut) {
       }
       if (typeof paintCooldown === "function") paintCooldown();
       return;
-    }
-    if (typeof ultFX !== "undefined" && ultFX.on) {
-      ultFX.t += dt;
-      if (typeof tickUltFX === "function") tickUltFX();
-      if (ultFX.on && ultFX.t < 0.30) dt *= 0.22;
     }
     if (typeof hitFlashT !== "undefined" && hitFlashT > 0) hitFlashT -= dt;
     if (typeof warnFlashT !== "undefined" && warnFlashT > 0) warnFlashT -= dt;
@@ -8719,7 +8804,6 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
     if (typeof introT !== "undefined" && introT > 0) {
       introT -= dt;
-      dt *= 0.22;
       if (introT <= 0 && typeof hideEnemyIntro === "function") hideEnemyIntro();
     }
     decorT += dt;
@@ -8968,7 +9052,7 @@ function drawFig(c, x, y, rot, scale, cut) {
 
   function renderWithDt(dt) {
     var sx = 0, sy = 0;
-    if (shake > 0 && (state === "play" || state === "boss")) {
+    if (shake > 0 && (state === "play" || state === "boss") && !(((guide && guide.on) || atkUnlockHold || introHold || costumeHold) && !(typeof ultFX !== "undefined" && ultFX && ultFX.on))) {
       sx = (Math.random() - 0.5) * 22 * shake;
       sy = (Math.random() - 0.5) * 16 * shake;
     }
@@ -9065,7 +9149,9 @@ function drawFig(c, x, y, rot, scale, cut) {
       drawFern(ctx, 10, cssH - 2, 1.15, 0);
       drawFern(ctx, cssW - 8, cssH - 2, 1.05, 1);
     }
-    drawParticles(dt);
+    var fxDt = dt;
+    if (((guide && guide.on) || atkUnlockHold || introHold || costumeHold) && !(typeof ultFX !== "undefined" && ultFX && ultFX.on)) fxDt = 0;
+    drawParticles(fxDt);
     if (typeof drawStealHint === "function") drawStealHint();
     ctx.restore();
   }
@@ -9156,7 +9242,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     function down(e) {
       audio.ensure();
       if (isUi(e.target)) return;
-      if (typeof tryAdvanceCaption === "function" && ((guide && guide.on) || atkUnlockHold || introHold)) {
+      if (typeof tryAdvanceCaption === "function" && ((guide && guide.on) || atkUnlockHold || introHold || costumeHold)) {
         tryAdvanceCaption();
         if (e.cancelable) e.preventDefault();
         return;
@@ -9260,10 +9346,14 @@ function drawFig(c, x, y, rot, scale, cut) {
     var auc = document.getElementById("atkUnlockCard");
     if (auc) auc.addEventListener("click", function (e) {
       e.stopPropagation();
-      if (typeof dismissAtkUnlock === "function") dismissAtkUnlock();
+      if (typeof tryAdvanceCaption === "function") tryAdvanceCaption();
     });
     var eic = document.getElementById("enemyIntro");
     if (eic) eic.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (typeof tryAdvanceCaption === "function") tryAdvanceCaption();
+    });
+    if (bannerEl) bannerEl.addEventListener("click", function (e) {
       e.stopPropagation();
       if (typeof tryAdvanceCaption === "function") tryAdvanceCaption();
     });
@@ -10359,11 +10449,8 @@ function drawFig(c, x, y, rot, scale, cut) {
       }
       if (typeof atkUnlockHold !== "undefined" && atkUnlockHold) {
         if (!window.__sawAtkUnlock) { window.__sawAtkUnlock = 1; if (typeof note === "function") note("atk-unlock", { shown: 1 }); }
-        if (typeof dismissAtkUnlock === "function") dismissAtkUnlock();
       }
-      if (typeof introHold !== "undefined" && introHold) {
-        if (typeof hideEnemyIntro === "function") hideEnemyIntro();
-      }
+      if (typeof tryAdvanceCaption === "function") tryAdvanceCaption();
       if (state === "play" && stageIdx() >= 1 && currentCostume && !(ultFX && ultFX.on)) tryFire(true);
       if (state === "boss" && playerStunT <= 0 && !(ultFX && ultFX.on)) {
         if (ultMeter >= ULT_MAX) tryUlt();
@@ -12302,11 +12389,8 @@ function drawFig(c, x, y, rot, scale, cut) {
       }
       if (typeof atkUnlockHold !== "undefined" && atkUnlockHold) {
         if (!window.__sawAtkUnlock) { window.__sawAtkUnlock = 1; if (typeof note === "function") note("atk-unlock", { shown: 1 }); }
-        if (typeof dismissAtkUnlock === "function") dismissAtkUnlock();
       }
-      if (typeof introHold !== "undefined" && introHold) {
-        if (typeof hideEnemyIntro === "function") hideEnemyIntro();
-      }
+      if (typeof tryAdvanceCaption === "function") tryAdvanceCaption();
       if (state === "play" && stageIdx() >= 1 && currentCostume && !(ultFX && ultFX.on)) tryFire(true);
       if (state === "boss" && playerStunT <= 0 && !(ultFX && ultFX.on)) {
         if (ultMeter >= ULT_MAX) tryUlt();
@@ -12323,6 +12407,175 @@ function drawFig(c, x, y, rot, scale, cut) {
       won: state === "win", growth: growth, sharkUses: shark.uses,
       feet: +player.y.toFixed(1), lane: +playerWalkY().toFixed(1),
       pass: issues.length === 0 && state === "win"
+    };
+  };
+
+  window.__qaCardPause = function () {
+    var issues = [], rec = {}, i, c, bananaY, minionX, decor0, growth0, grab0, hp0, acc;
+    function tick(n) { for (var k = 0; k < n; k++) update(1 / 30); }
+    function cardVis() {
+      var ban = document.getElementById("costumeBanner");
+      var ei = document.getElementById("enemyIntro");
+      var auc = document.getElementById("atkUnlockCard");
+      return {
+        costume: !!(ban && ban.classList.contains("show")),
+        intro: !!(ei && ei.classList.contains("show")),
+        unlock: !!(auc && auc.classList.contains("show")),
+        costumeHold: !!costumeHold, introHold: !!introHold, atkUnlockHold: !!atkUnlockHold,
+        queue: cardQueue.length, ult: !!(ultFX && ultFX.on),
+        shown: [ban && ban.classList.contains("show"), ei && ei.classList.contains("show"), auc && auc.classList.contains("show")].filter(Boolean).length
+      };
+    }
+    window.__skipTutorial = true;
+    window.__qaAuto = false;
+    previewFreeze = 0;
+    difficulty = "hard";
+    startGame();
+    if (guide) { guide.on = 0; if (typeof hideGuideCard === "function") hideGuideCard(); }
+    if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+    if (typeof hideCostumeBanner === "function") hideCostumeBanner();
+    cardQueue = []; costumeHold = 0; introHold = 0; atkUnlockHold = 0;
+    seenIntro = { snake: 1 };
+    growth = 35;
+    items = [{ type: "banana", x: cssW * 0.38, y: playTop() + 90, vy: 110, rot: 0.2, rotv: 0.4, phase: 0, variant: 0, scale: 1, sway: 0, homing: false }];
+    spawnMinion("A", "snake");
+    if (!minions.length) issues.push("snake did not spawn");
+    else { minions[0].x = cssW * 0.68; minions[0].y = (typeof floorY === "function") ? floorY() : minions[0].y; }
+    seenIntro = {};
+    c = null;
+    for (i = 0; i < COSTUME_LIST.length; i++) if (COSTUME_LIST[i].id === "sailor_dress") c = COSTUME_LIST[i];
+    if (!c) c = COSTUME_LIST[0];
+    showCostumeBanner(c);
+    showEnemyIntro("snake");
+    rec.start = cardVis();
+    rec.start.itemY = items[0] && +items[0].y.toFixed(2);
+    rec.start.minionX = minions[0] && +minions[0].x.toFixed(2);
+    rec.start.decorT = +decorT.toFixed(3);
+    rec.start.growth = growth;
+    if (rec.start.shown !== 1) issues.push("expected exactly 1 card at start, got " + rec.start.shown);
+    if (!rec.start.costume || !costumeHold) issues.push("costume card should show and pause first");
+    if (rec.start.intro) issues.push("snake intro overlapped the costume card");
+    if (rec.start.queue < 1) issues.push("snake intro was not queued");
+    bananaY = items[0].y; minionX = minions[0] ? minions[0].x : 0; decor0 = decorT; growth0 = growth;
+    tick(60);
+    rec.duringCostume = cardVis();
+    rec.duringCostume.itemY = items[0] && +items[0].y.toFixed(2);
+    rec.duringCostume.minionX = minions[0] && +minions[0].x.toFixed(2);
+    rec.duringCostume.decorT = +decorT.toFixed(3);
+    rec.duringCostume.growth = growth;
+    if (Math.abs((items[0] && items[0].y) - bananaY) > 0.2) issues.push("banana moved during costume pause");
+    if (minions[0] && Math.abs(minions[0].x - minionX) > 0.2) issues.push("minion moved during costume pause");
+    if (Math.abs(decorT - decor0) > 0.0001) issues.push("background kept moving during costume pause");
+    if (growth !== growth0) issues.push("growth ticked during costume pause");
+    if (!tryAdvanceCaption()) issues.push("tap did not dismiss costume card");
+    rec.afterCostume = cardVis();
+    rec.afterCostume.itemY = items[0] && +items[0].y.toFixed(2);
+    if (costumeHold || rec.afterCostume.costume) issues.push("costume card still up after tap");
+    if (!introHold || !rec.afterCostume.intro) issues.push("queued snake intro did not show after costume");
+    if (rec.afterCostume.shown !== 1) issues.push("expected exactly 1 card after costume, got " + rec.afterCostume.shown);
+    bananaY = items[0].y; minionX = minions[0] ? minions[0].x : 0; decor0 = decorT;
+    tick(45);
+    if (Math.abs((items[0] && items[0].y) - bananaY) > 0.2) issues.push("banana moved during intro pause");
+    if (minions[0] && Math.abs(minions[0].x - minionX) > 0.2) issues.push("minion moved during intro pause");
+    if (Math.abs(decorT - decor0) > 0.0001) issues.push("background kept moving during intro pause");
+    if (!tryAdvanceCaption()) issues.push("tap did not dismiss intro card");
+    rec.afterIntro = cardVis();
+    if (introHold || costumeHold || rec.afterIntro.shown) issues.push("a card was still up after the queue");
+    bananaY = items[0].y;
+    tick(20);
+    rec.resumed = { itemY: items[0] && +items[0].y.toFixed(2), moved: items[0] && items[0].y - bananaY };
+    if (!(items[0] && items[0].y > bananaY + 2)) issues.push("banana did not resume falling after cards");
+
+    /* 大招 pauses the world but still lands its damage. */
+    if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+    cardQueue = []; costumeHold = 0; introHold = 0;
+    currentCostume = "snow_prince"; collected.snow_prince = 1;
+    growth = 100;
+    startBoss();
+    bossIntro = 0;
+    if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+    introHold = 0; cardQueue = [];
+    items = [{ type: "banana", x: cssW * 0.32, y: playTop() + 80, vy: 120, rot: 0, rotv: 0.4, phase: 0, variant: 0, scale: 1, sway: 0, homing: false }];
+    ultMeter = (typeof ULT_MAX !== "undefined" ? ULT_MAX : 100);
+    grab0 = grab; hp0 = bossHp; bananaY = items[0].y; decor0 = decorT;
+    var atkT0 = bossAtk ? bossAtk.t : null, monX0 = monster ? monster.x : 0;
+    if (typeof tryUlt === "function") tryUlt();
+    if (!(ultFX && ultFX.on)) issues.push("大招 did not start");
+    rec.ultStart = { on: !!(ultFX && ultFX.on), dur: ultFX && ultFX.dur, dmgAt: ultFX && ultFX.dmgAt, hp: hp0, itemY: bananaY, grab: grab0, atkT: atkT0 };
+    acc = 0;
+    while (ultFX && ultFX.on && acc < 3) { update(1 / 30); acc += 1 / 30; }
+    rec.ultEnd = { acc: +acc.toFixed(3), on: !!(ultFX && ultFX.on), didDmg: !!(ultFX && ultFX.didDmg), hp: bossHp, itemY: items[0] && +items[0].y.toFixed(2), grab: grab, decorT: +decorT.toFixed(3), atkT: bossAtk && bossAtk.t, monX: monster && +monster.x.toFixed(2) };
+    if (ultFX && ultFX.on) issues.push("大招 did not end");
+    if (bossHp >= hp0) issues.push("大招 damage did not apply");
+    if (items[0] && Math.abs(items[0].y - bananaY) > 0.2) issues.push("banana moved during 大招 pause");
+    if (Math.abs(decorT - decor0) > 0.0001) issues.push("background moved during 大招 pause");
+    if (Math.abs(grab - Math.max(0, grab0 - 16)) > 0.01) issues.push("grab should only drop from 大招 impact, got " + grab0 + " -> " + grab);
+    if (atkT0 != null && bossAtk && Math.abs((bossAtk.t || 0) - atkT0) > 0.0001) issues.push("boss attack timer ticked during 大招 pause");
+    if (monster && Math.abs(monster.x - monX0) > 0.2) issues.push("boss moved during 大招 pause");
+    bananaY = items[0] ? items[0].y : 0;
+    tick(20);
+    if (!(items[0] && items[0].y > bananaY + 2)) issues.push("banana did not resume after 大招");
+    rec.ultResume = { itemY: items[0] && +items[0].y.toFixed(2) };
+    rec.issues = issues;
+    rec.pass = issues.length === 0;
+    return rec;
+  };
+  window.__qaCardPausePreview = function (kind) {
+    window.__skipTutorial = true;
+    window.__qaAuto = false;
+    previewFreeze = 0;
+    difficulty = "hard";
+    startGame();
+    if (guide) { guide.on = 0; if (typeof hideGuideCard === "function") hideGuideCard(); }
+    if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+    if (typeof hideCostumeBanner === "function") hideCostumeBanner();
+    cardQueue = []; costumeHold = 0; introHold = 0; atkUnlockHold = 0;
+    var c = null, i;
+    for (i = 0; i < COSTUME_LIST.length; i++) if (COSTUME_LIST[i].id === "sailor_dress") c = COSTUME_LIST[i];
+    if (!c) c = COSTUME_LIST[0];
+    if (kind === "ult") {
+      window.__qaAuto = true;
+      currentCostume = "snow_prince"; collected.snow_prince = 1;
+      growth = 100;
+      startBoss();
+      bossIntro = 0;
+      if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+      introHold = 0; cardQueue = [];
+      items = [{ type: "banana", x: cssW * 0.34, y: playTop() + 86, vy: 90, rot: 0.15, rotv: 0.4, phase: 0, variant: 0, scale: 1.15, sway: 0, homing: false }];
+      if (typeof syncPlayControls === "function") syncPlayControls();
+      ultMeter = (typeof ULT_MAX !== "undefined" ? ULT_MAX : 100);
+      if (typeof paintUltHud === "function") paintUltHud();
+      if (typeof tryUlt === "function") tryUlt();
+      var acc = 0;
+      while (ultFX && ultFX.on && acc < 0.85) { update(1 / 30); acc += 1 / 30; }
+      if (typeof paintUltHud === "function") paintUltHud();
+      previewFreeze = 1;
+      if (typeof renderWithDt === "function") renderWithDt(0);
+      return { kind: "ult", on: !!(ultFX && ultFX.on), t: ultFX && +ultFX.t.toFixed(2), didDmg: !!(ultFX && ultFX.didDmg), itemY: items[0] && +items[0].y.toFixed(1), bossHp: bossHp };
+    }
+    seenIntro = { snake: 1 };
+    growth = 35;
+    items = [{ type: "banana", x: cssW * 0.36, y: playTop() + 96, vy: 90, rot: 0.2, rotv: 0.4, phase: 0, variant: 0, scale: 1.15, sway: 0, homing: false }];
+    spawnMinion("A", "snake");
+    if (minions[0]) { minions[0].x = cssW * 0.70; minions[0].y = (typeof floorY === "function") ? floorY() : minions[0].y; minions[0].state = "walk"; }
+    seenIntro = {};
+    showCostumeBanner(c);
+    showEnemyIntro("snake");
+    if (kind === "next") {
+      if (typeof tryAdvanceCaption === "function") tryAdvanceCaption();
+    }
+    if (typeof paintHud === "function") paintHud();
+    previewFreeze = 1;
+    if (typeof renderWithDt === "function") renderWithDt(0);
+    var ban = document.getElementById("costumeBanner");
+    var ei = document.getElementById("enemyIntro");
+    return {
+      kind: kind || "queue",
+      costume: !!(ban && ban.classList.contains("show")),
+      intro: !!(ei && ei.classList.contains("show")),
+      queue: cardQueue.length, costumeHold: !!costumeHold, introHold: !!introHold,
+      itemY: items[0] && +items[0].y.toFixed(1),
+      minionX: minions[0] && +minions[0].x.toFixed(1)
     };
   };
 
