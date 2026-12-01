@@ -201,7 +201,7 @@
     #mute, #bookBtn {
       position: absolute; width: 48px; height: 48px; min-width: 48px; min-height: 48px; border: 0; border-radius: 50%; touch-action: manipulation;
       background: var(--ikea-yellow); color: var(--ikea-blue-dark);
-      cursor: pointer; z-index: 8; display: grid; place-items: center;
+      cursor: pointer; z-index: 22; display: grid; place-items: center;
       box-shadow: 0 3px 0 var(--ikea-blue-dark); font-weight: 900; font-size: 18px; font-family: inherit;
     }
     #mute { top: calc(var(--safe-t) + 8px); right: calc(10px + var(--safe-r)); }
@@ -209,12 +209,25 @@
     #mute:active, #bookBtn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ikea-blue-dark); }
     #mute svg { width: 22px; height: 22px; fill: currentColor; }
     #overlay, #book {
-      position: absolute; inset: 0; z-index: 6; text-align: center; color: #fff; pointer-events: none;
+      position: absolute; inset: 0; z-index: 20; text-align: center; color: #fff; pointer-events: none;
       display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
       padding: 16px 16px calc(20px + var(--safe-b)); overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y;
       background: linear-gradient(to top, rgba(0, 24, 20, 0.9) 0%, rgba(0, 24, 20, 0.78) 28%, rgba(0, 24, 20, 0.2) 48%, transparent 62%);
     }
     #overlay.hidden, #book.hidden { display: none; }
+    /* Play controls must never float over win / lose / start overlays. */
+    #app.ui-idle #ultBtn,
+    #app.ui-idle #atkBtn,
+    #app.ui-idle #pads,
+    #app.ui-idle #deskAtk,
+    #app.ui-idle #atkCallout,
+    #app.ui-idle #tempWep,
+    #app.ui-idle #costumeBanner,
+    #app.ui-idle #atkUnlockCard,
+    #app.ui-idle #enemyIntro {
+      display: none !important;
+      animation: none !important;
+    }
     #overlay button, #book button { pointer-events: auto; touch-action: manipulation; }
     #book { justify-content: flex-start; background: rgba(8,24,20,0.92); pointer-events: auto; padding-top: calc(18px + var(--safe-t)); padding-bottom: calc(20px + var(--safe-b)); overflow: auto; touch-action: pan-y; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; }
     .badge { display: inline-block; background: var(--ikea-yellow); color: var(--ikea-blue-dark); font-weight: 800; font-size: 11px; letter-spacing: 0.14em; padding: 4px 10px; border-radius: 4px; margin-bottom: 6px; }
@@ -905,7 +918,7 @@
   }
   function paintHud() {
     scoreEl.textContent = String(score);
-    levelEl.textContent = "第 " + level + " 關 · " + DIFF_LABEL[difficulty];
+    levelEl.textContent = DIFF_LABEL[difficulty];
     var cs = currentStage();
     stageEl.textContent = cs.stage.name;
     if (dangerEl) dangerEl.textContent = threatLabel(threat);
@@ -3082,15 +3095,15 @@ function drawFig(c, x, y, rot, scale, cut) {
   function diffMods() {
     /* Fall multipliers are relative to the previous medium baseline (150 + time cap). */
     if (difficulty === "easy")   return { fall: 0.55, interval: 1.55, drift: 0.48, rotten: 0,    allen: 0,    threat: 0.72, costume: 0.11 };
-    if (difficulty === "hard")   return { fall: 0.95, interval: 1.05, drift: 1.18, rotten: 1.2,  allen: 1.2,  threat: 1.15, costume: 0.08 };
-    if (difficulty === "hell")   return { fall: 1.10, interval: 0.92, drift: 1.35, rotten: 1.35, allen: 1.3,  threat: 1.25, costume: 0.08 };
+    if (difficulty === "hard")   return { fall: 1.12, interval: 0.88, drift: 1.32, rotten: 1.28, allen: 1.28, threat: 1.15, costume: 0.08 };
+    if (difficulty === "hell")   return { fall: 1.32, interval: 0.72, drift: 1.58, rotten: 1.48, allen: 1.42, threat: 1.25, costume: 0.08 };
     return                               { fall: 0.75, interval: 1.25, drift: 0.88, rotten: 0.50, allen: 1,    threat: 1.00, costume: 0.09 };
   }
   function difficultyTune() {
     var t = timeAlive, lv = level, m = diffMods();
     return {
       fall: (150 + Math.min(120, t * 2.8)) * (1 + (lv - 1) * 0.06) * m.fall,
-      interval: Math.max(0.78, (1.32 - t * 0.0035) * (1 - (lv - 1) * 0.04) * m.interval),
+      interval: Math.max((difficulty === "hell" ? 0.48 : difficulty === "hard" ? 0.62 : 0.78), (1.32 - t * 0.0035) * (1 - (lv - 1) * 0.04) * m.interval),
       rotten: Math.min(0.24, (0.10 + t * 0.002 + (lv - 1) * 0.03) * m.rotten),
       allen: Math.min(0.14, (0.06 + (lv - 1) * 0.02) * m.allen),
       fig: 0.07,
@@ -3802,16 +3815,16 @@ function drawFig(c, x, y, rot, scale, cut) {
     return true;
   }
   function enemyWind() {
-    /* Readable wind-up: ~0.9s easy … 0.6s hell, never shorter than 0.6s. */
+    /* Readable wind-up: shorter on hard/hell, never under 0.45s. Easy/medium unchanged. */
     if (difficulty === "easy") return 0.90;
-    if (difficulty === "hard") return 0.68;
-    if (difficulty === "hell") return 0.60;
+    if (difficulty === "hard") return 0.55;
+    if (difficulty === "hell") return 0.45;
     return 0.80;
   }
   function enemySpeedMul() {
     if (difficulty === "easy") return 0.48;
-    if (difficulty === "hard") return 0.92;
-    if (difficulty === "hell") return 1.08;
+    if (difficulty === "hard") return 1.08;
+    if (difficulty === "hell") return 1.28;
     return 0.68;
   }
   function shuffleIds(arr) {
@@ -3825,7 +3838,7 @@ function drawFig(c, x, y, rot, scale, cut) {
   function buildEnemyQueue() {
     /* Each attackable species appears exactly once, in a fixed escalating order. No recycling. */
     enemyQueue = (SPECIES_ORDER || ["monkey", "fruit_fly", "snake", "leopard", "honey_badger", "crocodile"]).slice();
-    nextEnemyT = difficulty === "easy" ? 1.5 : difficulty === "hell" ? 0.65 : 1.05;
+    nextEnemyT = difficulty === "easy" ? 1.5 : difficulty === "hell" ? 0.45 : difficulty === "hard" ? 0.85 : 1.05;
     pendingBossT = 0;
     nextPasserT = 0.4;
     window.__seqLog = [];
@@ -3859,7 +3872,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (!def) return;
       spawnMinion(def.tier, id);
       if (window.__seqLog) window.__seqLog.push({ t: +timeAlive.toFixed(2), id: id, tier: def.tier, growth: growth, stage: st });
-      nextEnemyT = difficulty === "hell" ? 0.35 : difficulty === "hard" ? 0.45 : difficulty === "medium" ? 0.55 : 0.65;
+      nextEnemyT = difficulty === "hell" ? 0.25 : difficulty === "hard" ? 0.35 : difficulty === "medium" ? 0.55 : 0.65;
       floater(cssW * 0.5, cssH * 0.30, def.name + "出現了！", "#FFE36A", 20);
       return;
     }
@@ -3900,7 +3913,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
     return best;
   }
-  /* GUIDE_V3 */ /* GUIDE_V3_QA2 */ /* GUIDE_V3_DROP */ /* GUIDE_V3_FIX2 */ /* GUIDE_V3_LANE */ /* GUIDE_V3_SASA */ /* GUIDE_V3_TEL */ /* GUIDE_V3_LOCK */ /* GUIDE_V3_PACE */ /* GUIDE_V3_FUN */ /* GUIDE_V3_BUFF */ /* GUIDE_V3_STEAL */ /* GUIDE_V3_SASA2 */ /* GUIDE_V3_QUEUE */ /* GUIDE_V3_TEACH */ /* GUIDE_V3_HITS */ /* GUIDE_V3_KIND */ /* GUIDE_V3_SNAKE */ /* GUIDE_V3_ONCE */
+  /* GUIDE_V3 */ /* GUIDE_V3_QA2 */ /* GUIDE_V3_DROP */ /* GUIDE_V3_FIX2 */ /* GUIDE_V3_LANE */ /* GUIDE_V3_SASA */ /* GUIDE_V3_TEL */ /* GUIDE_V3_LOCK */ /* GUIDE_V3_PACE */ /* GUIDE_V3_FUN */ /* GUIDE_V3_BUFF */ /* GUIDE_V3_STEAL */ /* GUIDE_V3_SASA2 */ /* GUIDE_V3_QUEUE */ /* GUIDE_V3_TEACH */ /* GUIDE_V3_HITS */ /* GUIDE_V3_KIND */ /* GUIDE_V3_SNAKE */ /* GUIDE_V3_ONCE */ /* GUIDE_V3_REPLAY */ /* GUIDE_V3_TUNE */ /* GUIDE_V3_UI */
   var TUTORIAL_KEY = "huashengBananaV3TutorialDone";
   var guide = { on: 0, step: 0, force: 0, moved: 0, ate: 0, startX: 0, t: 0, dodged: 0, hit: 0, picked: 0, disrupt: 0, bossDodge: 0 };
   var atkUnlockHold = 0, atkUnlockSeen = 0, atkPulseT = 0, needMidHintT = 0;
@@ -4588,7 +4601,7 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
   function paintTempWep() {
     if (!tempWepEl) return;
-    if (!tempWep) { tempWepEl.classList.remove("show"); return; }
+    if (!tempWep || (state !== "play" && state !== "boss")) { tempWepEl.classList.remove("show"); return; }
     var ico = tempWepEl.querySelector(".temp-ico");
     var lab = tempWepEl.querySelector(".temp-lab");
     var meta = tempWepEl.querySelector(".temp-meta");
@@ -4643,10 +4656,10 @@ function drawFig(c, x, y, rot, scale, cut) {
       x: x, y: floorY(), vx: 0, vy: 0, kbX: 0, kbY: 0, face: -side, h: def.h, speed: def.speed,
       state: "enter", t: 0, throwCd: rand(1.2, t.throwCd), hurtT: 0, steal: null, drop: def.drop,
       hitLock: 0, swarm: def.swarm || 0, warnX: x, warnR: 50, _ph: rand(0, 8),
-      greed: 0, _stolen: 0, _stolenPts: 0, _stealCd: difficulty === "easy" ? 1.15 : difficulty === "medium" ? 0.85 : difficulty === "hard" ? 1.45 : 1.15, liveT: 0
+      greed: 0, _stolen: 0, _stolenPts: 0, _stealCd: difficulty === "easy" ? 1.15 : difficulty === "medium" ? 0.85 : difficulty === "hard" ? 1.1 : 0.8, liveT: 0
     });
     var last = minions[minions.length - 1];
-    var hm = difficulty === "hell" ? 1.35 : difficulty === "hard" ? 1.2 : 1;
+    var hm = difficulty === "hell" ? 1.7 : difficulty === "hard" ? 1.4 : 1;
     if (last && !guide.on) { last.hp = Math.round(last.hp * hm); last.maxHp = last.hp; }
     if (typeof showEnemyIntro === "function") showEnemyIntro(last.kind);
     /* Badge already says 打不贏 / 可以打 — no extra spawn hint. */
@@ -4941,7 +4954,7 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
   function stealCooldown(mn) {
     var greed = Math.min(5, (mn && mn.greed) || 0);
-    var base = difficulty === "easy" ? 5.2 : difficulty === "medium" ? 2.6 : difficulty === "hard" ? 2.9 : 2.15;
+    var base = difficulty === "easy" ? 5.2 : difficulty === "medium" ? 2.6 : difficulty === "hard" ? 2.35 : 1.7;
     /* Narrow (mobile) lanes let one minion contest almost every banana; ease hard/hell a little there. */
     if (typeof cssW !== "undefined" && cssW < 520) {
       if (difficulty === "hard") base *= 1.18;
@@ -5517,7 +5530,7 @@ function drawFig(c, x, y, rot, scale, cut) {
 
   function beginTelegraph(mn, wind, label, fx) {
     mn.state = "telegraph";
-    mn.t = clamp(wind == null ? enemyWind() : wind, 0.60, 0.95);
+    mn.t = clamp(wind == null ? enemyWind() : wind, 0.45, 0.95);
     mn.warnLabel = label;
     mn.warnR = 54;
     lockStrikeTarget(mn, player.x, mn.warnR);
@@ -5601,8 +5614,8 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
   function flyMoldCd() {
     if (difficulty === "easy") return 2.4;
-    if (difficulty === "hard") return 1.5;
-    if (difficulty === "hell") return 1.25;
+    if (difficulty === "hard") return 1.15;
+    if (difficulty === "hell") return 0.9;
     return 1.9;
   }
   function snakeBusy(mn) {
@@ -5640,8 +5653,8 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
   function fruitWebDur() {
     if (difficulty === "easy") return 3.4;
-    if (difficulty === "hard") return 2.8;
-    if (difficulty === "hell") return 2.5;
+    if (difficulty === "hard") return 2.2;
+    if (difficulty === "hell") return 1.7;
     return 3.0;
   }
   function applyFruitWeb(it, mn) {
@@ -5819,8 +5832,8 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
   function snakeWebCd() {
     if (difficulty === "easy") return 6.6;
-    if (difficulty === "hard") return 4.5;
-    if (difficulty === "hell") return 3.9;
+    if (difficulty === "hard") return 3.6;
+    if (difficulty === "hell") return 2.8;
     return 5.4;
   }
   function snakeRescueBonus() {
@@ -5847,8 +5860,8 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
   function badgerDecoyCd() {
     if (difficulty === "easy") return 6.4;
-    if (difficulty === "hard") return 4.6;
-    if (difficulty === "hell") return 4.1;
+    if (difficulty === "hard") return 3.6;
+    if (difficulty === "hell") return 3.0;
     return 5.4;
   }
   function stepBadger(mn, dt, mul, wind0, freq, floor) {
@@ -6079,8 +6092,8 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
   function leopardSwatCd() {
     if (difficulty === "easy") return 2.8;
-    if (difficulty === "hard") return 1.8;
-    if (difficulty === "hell") return 1.5;
+    if (difficulty === "hard") return 1.35;
+    if (difficulty === "hell") return 1.05;
     return 2.2;
   }
   function pickChompAnchor() {
@@ -6124,8 +6137,8 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
   function crocChompCd() {
     if (difficulty === "easy") return 9.5;
-    if (difficulty === "hard") return 7.2;
-    if (difficulty === "hell") return 6.4;
+    if (difficulty === "hard") return 5.6;
+    if (difficulty === "hell") return 4.6;
     return 8.2;
   }
   function crocChompCount() {
@@ -6178,7 +6191,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (anc) {
         mn._chomp = anc;
         mn.state = "chompWind";
-        mn.t = difficulty === "easy" ? 1.05 : 0.8;
+        mn.t = difficulty === "easy" ? 1.05 : difficulty === "medium" ? 0.8 : difficulty === "hard" ? 0.62 : 0.50;
         mn.warnX = anc.x; mn.warnR = 100;
         if (audio.minionWarn) audio.minionWarn("crocodile");
         floater(anc.x, anc.y - 24, "要吃掉了！", "#FF8A8A", 22);
@@ -6643,8 +6656,8 @@ function drawFig(c, x, y, rot, scale, cut) {
 
   function bossTune() {
     if (difficulty === "easy") return { wind: 1.15, tired: 2.4, gap: 1.2, hitGrab: 8, stun: 0.22, weak: 0.42, crit: 2.0, fruit: 1.35, heal: 14, charge: 22, grabRate: 1.1, ultDmg: 0.28 };
-    if (difficulty === "hard") return { wind: 0.58, tired: 1.25, gap: 0.42, hitGrab: 18, stun: 0.5, weak: 0.32, crit: 2.2, fruit: 1.15, heal: 9, charge: 13, grabRate: 2.35, ultDmg: 0.155 };
-    if (difficulty === "hell") return { wind: 0.48, tired: 0.95, gap: 0.32, hitGrab: 26, stun: 0.58, weak: 0.28, crit: 2.15, fruit: 1.05, heal: 7, charge: 10, grabRate: 2.9, ultDmg: 0.11 };
+    if (difficulty === "hard") return { wind: 0.52, tired: 1.05, gap: 0.34, hitGrab: 18, stun: 0.5, weak: 0.32, crit: 2.2, fruit: 1.15, heal: 9, charge: 13, grabRate: 2.55, ultDmg: 0.155 };
+    if (difficulty === "hell") return { wind: 0.45, tired: 0.72, gap: 0.22, hitGrab: 26, stun: 0.58, weak: 0.28, crit: 2.15, fruit: 1.05, heal: 7, charge: 10, grabRate: 3.2, ultDmg: 0.11 };
     return { wind: 0.85, tired: 1.9, gap: 0.85, hitGrab: 14, stun: 0.38, weak: 0.38, crit: 2.2, fruit: 1.25, heal: 12, charge: 18, grabRate: 1.7, ultDmg: 0.22 };
   }
   function paintUltHud() {
@@ -6710,7 +6723,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     var kind = forceKind || kinds[Math.floor(Math.random() * kinds.length)];
     var t = (typeof liveBossTune === 'function') ? liveBossTune() : bossTune();
     var wind = t.wind * (bossPhase2 ? 0.78 : 1);
-    if (difficulty === "hell") wind = Math.max(0.45, wind);
+    wind = Math.max(0.45, wind);
     var zones = [];
     if (kind === "throw") {
       var n = (bossPhase2 ? 3 : 2); if (difficulty === "easy") n = 2;
@@ -6742,7 +6755,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     bossAtk.phase = "telegraph";
     bossAtk.kind = kind; bossAtk.last = kind;
     bossAtk.lockX = player.x;
-    bossAtk.t = 0; bossAtk.wind = wind; bossAtk.act = difficulty === "hell" ? 0.38 : 0.42;
+    bossAtk.t = 0; bossAtk.wind = wind; bossAtk.act = difficulty === "hell" ? 0.32 : difficulty === "hard" ? 0.38 : 0.42;
     bossAtk.hitDone = 0; bossAtk.zones = zones; bossAtk.spawned = 0;
     if (audio.warn) audio.warn();
     if (kind === "throw") { spawnThrowRotten(); bossAtk.spawned = 1; }
@@ -6880,6 +6893,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (hasBuff(bossBuffs, "slow")) { out.wind *= 1.32; out.gap *= 1.28; }
     if (hasBuff(bossBuffs, "atkUp")) out.hitGrab *= 1.35;
     if (hasBuff(bossBuffs, "weak")) out.hitGrab *= 0.65;
+    if (out.wind < 0.45) out.wind = 0.45;
     return out;
   }
   function nearestFallingBadBuff() {
@@ -7045,8 +7059,8 @@ function drawFig(c, x, y, rot, scale, cut) {
   function bossHpFor() {
     var L = level || 1, p = monsterPower || 0;
     if (difficulty === "easy") return 1760 + L * 90 + Math.round(p * 100);
-    if (difficulty === "hard") return 2240 + L * 110 + Math.round(p * 110);
-    if (difficulty === "hell") return 2520 + L * 130 + Math.round(p * 130);
+    if (difficulty === "hard") return 2680 + L * 130 + Math.round(p * 130);
+    if (difficulty === "hell") return 3200 + L * 160 + Math.round(p * 160);
     return 2300 + L * 110 + Math.round(p * 120);
   }
   function clampBossX() {
@@ -7060,7 +7074,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     var aimX = tx != null ? tx : player.x;
     var aimY = player.y - spriteH() * 0.45;
     var ang = Math.atan2(aimY - y0, aimX - x0);
-    var spd = 260 + (difficulty === "hell" ? 90 : difficulty === "hard" ? 50 : 0);
+    var spd = 260 + (difficulty === "hell" ? 130 : difficulty === "hard" ? 80 : 0);
     axeShots.push({ x: x0, y: y0, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd - 30, t: 0, rot: 0, hit: 0 });
     if (audio.whoosh) audio.whoosh("sword");
   }
@@ -7220,7 +7234,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       bossFruitAcc -= dt;
       if (bossFruitAcc <= 0) {
         spawnBossFruit();
-        bossFruitAcc = (difficulty === "hell" ? 2.05 : 2.4) * rand(0.9, 1.15);
+        bossFruitAcc = (difficulty === "hell" ? 1.6 : 2.05) * rand(0.9, 1.15);
       }
     }
     if (monsterStun > 0) {
@@ -8373,6 +8387,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     btn2.hidden = true;
     book.classList.add("hidden");
     if (pads) pads.classList.add("show");
+    if (typeof syncPlayControls === "function") syncPlayControls();
   }
   function startGame() {
     audio.ensure();
@@ -8386,11 +8401,49 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
     if (typeof paintAtkBtn === "function") paintAtkBtn();
   }
-  function nextLevel() {
-    audio.ensure();
-    level += 1;
-    resetPlay(true);
-    floater(cssW * 0.5, cssH * 0.32, "第 " + level + " 關！怪獸更強了", "#FFCC00", 24);
+  function playUiActive() {
+    return state === "play" || state === "boss";
+  }
+  function hidePlayControls() {
+    var app = document.getElementById("app");
+    if (app) app.classList.add("ui-idle");
+    if (pads) pads.classList.remove("show");
+    if (ultBtn) { ultBtn.classList.remove("show"); ultBtn.classList.remove("ready"); }
+    if (atkBtn) {
+      atkBtn.classList.remove("show");
+      atkBtn.classList.remove("pulse");
+      atkBtn.classList.remove("cooling");
+      atkBtn.classList.remove("ready-pop");
+    }
+    var desk = document.getElementById("deskAtk");
+    if (desk) {
+      desk.classList.remove("show");
+      desk.classList.remove("pulse");
+      desk.classList.remove("cooling");
+    }
+    if (atkCallout) atkCallout.classList.remove("show");
+    if (tempWepEl) tempWepEl.classList.remove("show");
+    var ban = document.getElementById("costumeBanner");
+    if (ban) ban.classList.remove("show");
+    atkPulseT = 0;
+    needMidHintT = 0;
+    if (typeof stopAtkBtnPulse === "function") stopAtkBtnPulse();
+    if (typeof dismissAtkUnlock === "function") dismissAtkUnlock();
+    if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+    if (typeof paintAtkBtn === "function") paintAtkBtn();
+    if (typeof paintUltHud === "function") paintUltHud();
+    if (typeof paintTempWep === "function") paintTempWep();
+  }
+  function syncPlayControls() {
+    var app = document.getElementById("app");
+    if (playUiActive()) {
+      if (app) app.classList.remove("ui-idle");
+      if (typeof paintAtkBtn === "function") paintAtkBtn();
+      if (typeof paintUltHud === "function") paintUltHud();
+      if (typeof paintTempWep === "function") paintTempWep();
+    } else {
+      hidePlayControls();
+    }
   }
   function caught() {
     if (state !== "play" && state !== "boss") return;
@@ -8399,7 +8452,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     updateBestHint();
     audio.over();
     paintWeaponHud();
-    if (pads) pads.classList.remove("show");
+    hidePlayControls();
     overlay.classList.remove("hidden");
     diffsEl.classList.add("hidden");
     titleEl.textContent = "花生被抓到了！";
@@ -8407,7 +8460,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     tagline.textContent = "大猩猩老大把花生抓走了…";
     howto.hidden = true;
     result.hidden = false;
-    result.innerHTML = "分數<br><strong>" + score + "</strong><br>最高分 " + best + "　·　第 " + level + " 關 · " + DIFF_LABEL[difficulty];
+    result.innerHTML = "分數<br><strong>" + score + "</strong><br>最高分 " + best + "　·　" + DIFF_LABEL[difficulty];
     newRecord.classList.toggle("show", isNewBest);
     btn.textContent = "再玩一次";
     btn2.hidden = true;
@@ -8422,25 +8475,24 @@ function drawFig(c, x, y, rot, scale, cut) {
     burst(player.x, player.y - 80, "#FFCC00", 40, "star");
     burst(cssW * 0.5, cssH * 0.4, "#FFF", 24, "spark");
     paintWeaponHud();
-    if (pads) pads.classList.remove("show");
+    hidePlayControls();
     overlay.classList.remove("hidden");
     diffsEl.classList.add("hidden");
     titleEl.textContent = "花生保護了雨林！";
     subtitle.textContent = "IKEA猩猩　·　DJUNGELSKOG";
-    tagline.textContent = "第 " + level + " 關完成！花生擋住了大猩猩老大，下一關會更厲害。";
+    tagline.textContent = "花生打敗了大猩猩老大，保護了雨林！";
     howto.hidden = true;
     result.hidden = false;
     result.innerHTML = "分數<br><strong>" + score + "</strong><br>最高分 " + best;
     newRecord.classList.toggle("show", isNewBest);
     btn.textContent = "再玩一次";
-    btn2.hidden = false;
-    btn2.textContent = "下一關";
+    if (btn2) btn2.hidden = true;
     placePlayer();
     paintHud();
   }
   function showStart() {
     state = "start";
-    if (pads) pads.classList.remove("show");
+    hidePlayControls();
     hud.classList.remove("show");
     meters.classList.remove("show");
     bossWrap.classList.remove("show");
@@ -8984,7 +9036,6 @@ function drawFig(c, x, y, rot, scale, cut) {
 
   function bind() {
     btn.addEventListener("click", function () { audio.ensure(); startGame(); });
-    btn2.addEventListener("click", function () { audio.ensure(); nextLevel(); });
     muteBtn.addEventListener("click", function (e) {
       e.stopPropagation();
       audio.ensure();
@@ -9016,13 +9067,11 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (k === "ArrowRight" || k === "d" || k === "D") { keys.right = true; e.preventDefault(); }
       if (k === "Enter") {
         e.preventDefault();
-        if (state === "win") { audio.ensure(); nextLevel(); }
-        else if (state !== "play" && state !== "boss") { audio.ensure(); startGame(); }
+        if (state !== "play" && state !== "boss") { audio.ensure(); startGame(); }
       }
       if (k === " " || k === "Spacebar") {
         e.preventDefault();
         if (state === "play" || state === "boss") { fireHeld = 1; audio.ensure(); tryFire(true); }
-        else if (state === "win") { audio.ensure(); nextLevel(); }
         else { audio.ensure(); startGame(); }
       }
       if (k === "m" || k === "M") {
@@ -10755,6 +10804,258 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (typeof paintAtkBtn === "function") paintAtkBtn();
     previewFreeze = 1;
     return { kind: kind, items: items.length, goo: gooShots.length, state: minions[0] && minions[0].state, pin: +pin.toFixed(1) };
+  };
+  window.__qaTelegraphFloor = function () {
+    var out = {}, diffs = ["easy", "medium", "hard", "hell"], di, d, i, rec, saved = difficulty;
+    window.__skipTutorial = true; window.__qaAuto = true; previewFreeze = 0;
+    for (di = 0; di < diffs.length; di++) {
+      d = diffs[di];
+      difficulty = d;
+      startGame();
+      if (guide) { guide.on = 0; if (typeof hideGuideCard === "function") hideGuideCard(); }
+      if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+      introHold = 0; growth = 100; startBoss(); bossIntro = 0;
+      rec = { p1: [], p2: [], p2buff: [] };
+      for (i = 0; i < 6; i++) { planBossAttack(); rec.p1.push(+((bossAtk && bossAtk.wind) || 0).toFixed(3)); }
+      bossPhase2 = 1;
+      for (i = 0; i < 6; i++) { planBossAttack(); rec.p2.push(+((bossAtk && bossAtk.wind) || 0).toFixed(3)); }
+      if (typeof bossBuffs !== "undefined") bossBuffs.atkSpd = { t: 9 };
+      for (i = 0; i < 4; i++) { planBossAttack(); rec.p2buff.push(+((bossAtk && bossAtk.wind) || 0).toFixed(3)); }
+      rec.min = Math.min.apply(null, rec.p1.concat(rec.p2, rec.p2buff));
+      rec.enemyWind = enemyWind();
+      out[d] = rec;
+    }
+    difficulty = saved;
+    return out;
+  };
+  window.__qaTuneSnap = function () {
+    var diffs = ["easy", "medium", "hard", "hell"], i, d, out = {};
+    var saved = difficulty;
+    for (i = 0; i < diffs.length; i++) {
+      difficulty = diffs[i];
+      var m = diffMods(), t0 = (function () { var lv = 1, t = 0, mm = m; return {
+        fall: (150 + Math.min(120, t * 2.8)) * mm.fall,
+        interval: Math.max((diffs[i] === "hell" ? 0.48 : diffs[i] === "hard" ? 0.62 : 0.78), 1.32 * mm.interval)
+      }; })();
+      out[diffs[i]] = {
+        fall0: +t0.fall.toFixed(1),
+        interval0: +t0.interval.toFixed(3),
+        drift: m.drift, rotten: m.rotten, allen: m.allen,
+        hpMul: diffs[i] === "hell" ? 1.7 : diffs[i] === "hard" ? 1.4 : 1,
+        enemySpd: enemySpeedMul(),
+        wind: enemyWind(),
+        snakeCd: snakeWebCd(), snakeStuck: fruitWebDur(),
+        flyCd: flyMoldCd(), swatCd: leopardSwatCd(), chompCd: crocChompCd(), decoyCd: badgerDecoyCd(),
+        stealBase: stealCooldown({ greed: 0 }),
+        bossHp: bossHpFor(),
+        boss: bossTune()
+      };
+    }
+    difficulty = saved;
+    return out;
+  };
+  window.__qaSkilledClear = function (diff, seconds) {
+    seconds = seconds || 200;
+    window.__skipTutorial = true; window.__qaAuto = true; previewFreeze = 0; introHold = 0;
+    difficulty = diff || "hard";
+    startGame();
+    if (guide) { guide.on = 0; if (typeof hideGuideCard === "function") hideGuideCard(); }
+    if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+    currentCostume = "snow_prince"; collected.snow_prince = 1;
+    growth = 0; score = 0;
+    pointerDown = true; fireHeld = 1;
+    var step = 1 / 30, t, i, it, nearest, bestY, acc = 0;
+    for (acc = 0; acc < seconds; acc += step) {
+      if (state === "win" || state === "over") break;
+      nearest = null; bestY = -1;
+      if (state === "boss") {
+        if (bossAtk && bossAtk.zones && bossAtk.zones.length && typeof bossSafeX === "function") targetX = bossSafeX();
+        else {
+          var pick = null, avoid = null;
+          for (i = 0; i < items.length; i++) {
+            it = items[i];
+            if (!it || it.type !== "bossBuff" || it.homing) continue;
+            if (it.good || difficulty === "hell") { if (!pick) pick = it; }
+            else avoid = it;
+          }
+          if (pick) targetX = pick.x;
+          else if (avoid) targetX = avoid.x < cssW * 0.5 ? Math.min(cssW - 48, avoid.x + 140) : Math.max(48, avoid.x - 140);
+          else targetX = player.x;
+        }
+        if (playerStunT <= 0 && !(ultFX && ultFX.on)) {
+          if (typeof ultMeter !== "undefined" && typeof ULT_MAX !== "undefined" && ultMeter >= ULT_MAX && typeof tryUlt === "function") tryUlt();
+          else tryFire(true);
+        }
+      } else {
+        for (i = 0; i < items.length; i++) {
+          it = items[i];
+          if (!it || (it.type !== "banana" && it.type !== "golden" && it.type !== "fig")) continue;
+          if (it.y > player.y - 8) continue;
+          if (it.y > bestY) { bestY = it.y; nearest = it; }
+        }
+        if (nearest) targetX = nearest.x;
+        else targetX = player.x;
+        if (typeof tryFire === "function") {
+          for (i = 0; i < minions.length; i++) {
+            if (minions[i] && minions[i].state !== "dead" && minions[i].state !== "leave" && typeof canFightMinion === "function" && canFightMinion(minions[i])) {
+              player.x = minions[i].x;
+              tryFire(true);
+              break;
+            }
+          }
+        }
+      }
+      update(step);
+    }
+    return {
+      diff: diff, time: +acc.toFixed(2), state: state,
+      win: state === "win", over: state === "over",
+      growth: growth, stage: stageIdx(),
+      bossHp: +(bossHp || 0).toFixed ? +(bossHp || 0).toFixed(1) : (bossHp || 0),
+      bossMax: bossMax || 0, grab: +((grab || 0).toFixed ? grab.toFixed(1) : grab),
+      lane: qaLaneBreaches || 0, level: level
+    };
+  };
+  window.__qaIdleBot = function (diff, seconds) {
+    seconds = seconds || 90;
+    window.__skipTutorial = true; window.__qaAuto = true; previewFreeze = 0; introHold = 0;
+    difficulty = diff || "easy";
+    startGame();
+    if (guide) { guide.on = 0; if (typeof hideGuideCard === "function") hideGuideCard(); }
+    if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+    pointerDown = false; fireHeld = 0; keys.left = keys.right = false;
+    player.x = cssW * 0.5; placePlayer();
+    var step = 1 / 30, acc = 0, reachedBoss = 0;
+    for (acc = 0; acc < seconds; acc += step) {
+      pointerDown = false; fireHeld = 0; keys.left = keys.right = false;
+      update(step);
+      if (state === "boss" && !reachedBoss) reachedBoss = +acc.toFixed(2);
+      if (state === "win" || state === "over") break;
+    }
+    return {
+      diff: diff, time: +acc.toFixed(2), state: state,
+      win: state === "win", over: state === "over", reachedBoss: reachedBoss,
+      growth: growth, grab: +((grab || threat || 0).toFixed ? (grab || threat || 0).toFixed(1) : (grab || threat || 0)),
+      lane: qaLaneBreaches || 0
+    };
+  };
+  window.__qaVisiblePlayControls = function () {
+    var ids = ["ultBtn", "atkBtn", "pads", "deskAtk", "atkCallout", "tempWep", "costumeBanner", "atkUnlockCard", "enemyIntro"], hit = [], i, el, s;
+    for (i = 0; i < ids.length; i++) {
+      el = document.getElementById(ids[i]);
+      if (!el) continue;
+      s = window.getComputedStyle(el);
+      if (s.display !== "none" && s.visibility !== "hidden" && parseFloat(s.opacity || "1") > 0.05) hit.push(ids[i]);
+    }
+    return hit;
+  };
+  window.__qaOverlayControls = function (kind) {
+    var issues = [], rec = {};
+    window.__skipTutorial = true; window.__qaAuto = true; previewFreeze = 0; introHold = 0;
+    touchMode = true;
+    difficulty = "hell";
+    startGame();
+    if (guide) { guide.on = 0; if (typeof hideGuideCard === "function") hideGuideCard(); }
+    if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+    growth = 100; score = 4321; level = 1;
+    currentCostume = "snow_prince"; collected.snow_prince = 1;
+    startBoss();
+    bossIntro = 0; introHold = 0; state = "boss";
+    if (typeof addUlt === "function") addUlt(999);
+    else ultMeter = (typeof ULT_MAX !== "undefined" ? ULT_MAX : 100);
+    if (typeof paintUltHud === "function") paintUltHud();
+    if (atkBtn) { atkBtn.classList.add("show"); atkBtn.classList.add("pulse"); }
+    atkPulseT = 4;
+    var desk = document.getElementById("deskAtk");
+    if (desk) { desk.classList.add("show"); desk.classList.add("pulse"); }
+    if (atkCallout) atkCallout.classList.add("show");
+    if (tempWepEl) tempWepEl.classList.add("show");
+    if (pads) pads.classList.add("show");
+    rec.before = window.__qaVisiblePlayControls();
+    if (kind === "over") {
+      if (state !== "boss" && state !== "play") state = "boss";
+      caught();
+    } else {
+      if (state !== "boss") state = "boss";
+      winGame();
+    }
+    rec.after = window.__qaVisiblePlayControls();
+    rec.state = state;
+    rec.title = titleEl && titleEl.textContent;
+    rec.tagline = tagline && tagline.textContent;
+    rec.btn = btn && btn.textContent;
+    rec.btn2Hidden = !btn2 || !!btn2.hidden;
+    rec.hud = levelEl && levelEl.textContent;
+    rec.appIdle = !!(document.getElementById("app") && document.getElementById("app").classList.contains("ui-idle"));
+    if (rec.after.length) issues.push("visible after " + kind + ": " + rec.after.join(","));
+    if (/下一關|第\s*\d+\s*關|Level\s*\d+/i.test((rec.tagline || "") + (rec.hud || "") + (rec.title || "") + (rec.btn || ""))) issues.push("level/next copy: " + rec.tagline + " / " + rec.hud);
+    if (kind === "win" && rec.btn !== "再玩一次") issues.push("win btn " + rec.btn);
+    if (!rec.btn2Hidden) issues.push("btn2 visible");
+    return { pass: issues.length === 0, issues: issues, rec: rec };
+  };
+  window.__qaWinScreen = function () {
+    var issues = [];
+    window.__skipTutorial = true; window.__qaAuto = true; previewFreeze = 0; introHold = 0;
+    difficulty = "easy";
+    startGame();
+    if (guide) { guide.on = 0; if (typeof hideGuideCard === "function") hideGuideCard(); }
+    if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+    score = 2468; level = 1;
+    state = "boss"; bossMax = 1800; bossHp = 0;
+    winGame();
+    var hud = levelEl ? levelEl.textContent : "";
+    var tag = tagline ? tagline.textContent : "";
+    var b1 = btn ? btn.textContent : "";
+    var b2hidden = !btn2 || btn2.hidden || btn2.getAttribute("hidden") != null;
+    var b2vis = btn2 && !btn2.hidden && btn2.style.display !== "none";
+    if (b2vis) issues.push("下一關 button still visible");
+    if (!b2hidden) issues.push("btn2 not hidden");
+    if (b1 !== "再玩一次") issues.push("replay label: " + b1);
+    if (/下一關|第\s*\d+\s*關/.test(tag)) issues.push("tagline still mentions next/level: " + tag);
+    if (tag.indexOf("保護了雨林") < 0) issues.push("tagline missing 保護了雨林: " + tag);
+    if (/第\s*\d+\s*關/.test(hud)) issues.push("HUD still shows 第 N 關: " + hud);
+    if (typeof nextLevel === "function") issues.push("nextLevel still defined");
+    var winControls = (typeof window.__qaVisiblePlayControls === "function") ? window.__qaVisiblePlayControls() : [];
+    if (winControls.length) issues.push("play controls visible on win: " + winControls.join(","));
+    /* Replay from the win screen */
+    startGame();
+    if (guide) { guide.on = 0; if (typeof hideGuideCard === "function") hideGuideCard(); }
+    if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+    introHold = 0; previewFreeze = 0;
+    if (state !== "play" && state !== "boss") issues.push("replay did not return to play (state=" + state + ")");
+    if (level !== 1) issues.push("level is " + level);
+    if (btn2 && !btn2.hidden) issues.push("btn2 visible after replay");
+    return {
+      pass: issues.length === 0, issues: issues,
+      title: titleEl && titleEl.textContent,
+      tagline: tag,
+      btn: b1, btn2Hidden: !!b2hidden, hud: hud, level: level,
+      afterReplay: state,
+      controls: winControls
+    };
+  };
+  window.__qaWinPreview = function () {
+    window.__skipTutorial = true; window.__qaAuto = true; previewFreeze = 0; introHold = 0;
+    difficulty = "easy";
+    startGame();
+    if (guide) { guide.on = 0; if (typeof hideGuideCard === "function") hideGuideCard(); }
+    if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+    touchMode = true;
+    score = 8888; level = 1; best = Math.max(best || 0, 8888);
+    state = "boss"; bossMax = 1800; bossHp = 0;
+    ultMeter = (typeof ULT_MAX !== "undefined" ? ULT_MAX : 100);
+    if (typeof paintUltHud === "function") paintUltHud();
+    if (atkBtn) { atkBtn.classList.add("show"); atkBtn.classList.add("pulse"); }
+    if (pads) pads.classList.add("show");
+    winGame();
+    previewFreeze = 1;
+    return {
+      title: titleEl && titleEl.textContent,
+      tagline: tagline && tagline.textContent,
+      btn: btn && btn.textContent,
+      btn2Hidden: !btn2 || !!btn2.hidden,
+      hud: levelEl && levelEl.textContent
+    };
   };
   window.__qaCostumeHits = function () {
     var ids = ["prince_white","sailor_idol","pink_idol","groom","bride","bikini","yellow_gingham","sailor_dress","strawberry","cinderella","snow_prince","cinder_prince","cafe","cherry"];
