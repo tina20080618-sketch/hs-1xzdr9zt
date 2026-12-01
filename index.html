@@ -328,6 +328,11 @@
     #ultBtn.show.ready { opacity: 1; filter: none; animation: ultPulse 1s ease-in-out infinite; }
     #ultBtn .ult-ico { font-size: 22px; line-height: 1; }
     #ultBtn .ult-lab { font-size: 14px; letter-spacing: 0.04em; }
+    #ultBtn .ult-key { display: none; font-size: 10px; letter-spacing: 0.06em; font-weight: 900; opacity: 0.9; margin-top: 1px; }
+    body.desk-atk #ultBtn .ult-key { display: block; }
+    #overlay.input-lock #btn,
+    #overlay.input-lock #btn2,
+    #overlay.input-lock #guideReplay { pointer-events: none; }
     @keyframes ultPulse {
       0%, 100% { transform: scale(1); box-shadow: 0 4px 0 #6A2000, 0 0 0 0 rgba(255,180,0,0.75); }
       50% { transform: scale(1.07); box-shadow: 0 4px 0 #6A2000, 0 0 0 14px rgba(255,180,0,0); }
@@ -567,7 +572,7 @@
       <div class="auc-arrow-btn" aria-hidden="true"></div>
     </div>
     <div id="enemyIntro" aria-hidden="true"><div id="eiName"></div><div id="eiLine"></div><div id="eiNext">點一下繼續 ▶</div></div>
-    <button id="ultBtn" type="button" aria-label="大招"><span class="ult-ico">💥</span><span class="ult-lab">大招</span></button>
+    <button id="ultBtn" type="button" aria-label="大招"><span class="ult-ico">💥</span><span class="ult-lab">大招</span><span class="ult-key">F</span></button>
     <div id="pads" aria-hidden="true">
       <button type="button" id="padL" aria-label="向左移動">◀</button>
       <button type="button" id="padR" aria-label="向右移動">▶</button>
@@ -2608,6 +2613,7 @@ function drawFig(c, x, y, rot, scale, cut) {
   var lastTelegraphAt = -99;
   var lastAttackGap = 4;
   var pendingBossT = 0;
+  var overlayInputLockT = 0;
   var gooShots = [];
   var passers = [];
   var nextPasserT = 0;
@@ -3913,7 +3919,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
     return best;
   }
-  /* GUIDE_V3 */ /* GUIDE_V3_QA2 */ /* GUIDE_V3_DROP */ /* GUIDE_V3_FIX2 */ /* GUIDE_V3_LANE */ /* GUIDE_V3_SASA */ /* GUIDE_V3_TEL */ /* GUIDE_V3_LOCK */ /* GUIDE_V3_PACE */ /* GUIDE_V3_FUN */ /* GUIDE_V3_BUFF */ /* GUIDE_V3_STEAL */ /* GUIDE_V3_SASA2 */ /* GUIDE_V3_QUEUE */ /* GUIDE_V3_TEACH */ /* GUIDE_V3_HITS */ /* GUIDE_V3_KIND */ /* GUIDE_V3_SNAKE */ /* GUIDE_V3_ONCE */ /* GUIDE_V3_REPLAY */ /* GUIDE_V3_TUNE */ /* GUIDE_V3_UI */
+  /* GUIDE_V3 */ /* GUIDE_V3_QA2 */ /* GUIDE_V3_DROP */ /* GUIDE_V3_FIX2 */ /* GUIDE_V3_LANE */ /* GUIDE_V3_SASA */ /* GUIDE_V3_TEL */ /* GUIDE_V3_LOCK */ /* GUIDE_V3_PACE */ /* GUIDE_V3_FUN */ /* GUIDE_V3_BUFF */ /* GUIDE_V3_STEAL */ /* GUIDE_V3_SASA2 */ /* GUIDE_V3_QUEUE */ /* GUIDE_V3_TEACH */ /* GUIDE_V3_HITS */ /* GUIDE_V3_KIND */ /* GUIDE_V3_SNAKE */ /* GUIDE_V3_ONCE */ /* GUIDE_V3_REPLAY */ /* GUIDE_V3_TUNE */ /* GUIDE_V3_UI */ /* GUIDE_V3_DESK */ /* GUIDE_V3_HOLD */
   var TUTORIAL_KEY = "huashengBananaV3TutorialDone";
   var guide = { on: 0, step: 0, force: 0, moved: 0, ate: 0, startX: 0, t: 0, dodged: 0, hit: 0, picked: 0, disrupt: 0, bossDodge: 0 };
   var atkUnlockHold = 0, atkUnlockSeen = 0, atkPulseT = 0, needMidHintT = 0;
@@ -6663,7 +6669,8 @@ function drawFig(c, x, y, rot, scale, cut) {
   function paintUltHud() {
     if (ultBar) ultBar.style.width = (100 * ultMeter / ULT_MAX) + "%";
     if (ultBtn) {
-      var inBoss = isTouchUi() && state === "boss" && bossIntro <= 0;
+      /* Desktop and mobile: show 大招 during the boss fight (not only on touch). Hidden on win/lose/menu via ui-idle + this gate. */
+      var inBoss = state === "boss" && bossIntro <= 0 && (typeof playUiActive === "function" ? playUiActive() : true);
       var ready = inBoss && ultMeter >= ULT_MAX && !(ultFX && ultFX.on);
       ultBtn.classList.toggle("show", !!inBoss);
       ultBtn.classList.toggle("ready", !!ready);
@@ -8387,6 +8394,8 @@ function drawFig(c, x, y, rot, scale, cut) {
     btn2.hidden = true;
     book.classList.add("hidden");
     if (pads) pads.classList.add("show");
+    overlayInputLockT = 0;
+    if (typeof applyOverlayInputLock === "function") applyOverlayInputLock();
     if (typeof syncPlayControls === "function") syncPlayControls();
   }
   function startGame() {
@@ -8403,6 +8412,30 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
   function playUiActive() {
     return state === "play" || state === "boss";
+  }
+  function overlayInputLocked() {
+    return overlayInputLockT > 0;
+  }
+  function applyOverlayInputLock() {
+    var locked = overlayInputLocked();
+    if (overlay) overlay.classList.toggle("input-lock", !!locked);
+    if (btn) btn.style.pointerEvents = locked ? "none" : "";
+    if (btn2) btn2.style.pointerEvents = locked ? "none" : "";
+    var gr = document.getElementById("guideReplay");
+    if (gr) gr.style.pointerEvents = locked ? "none" : "";
+  }
+  function lockOverlayInput(sec) {
+    overlayInputLockT = sec == null ? 0.8 : sec;
+    fireHeld = 0;
+    pointerDown = false;
+    keys.left = keys.right = false;
+    applyOverlayInputLock();
+  }
+  function tickOverlayInputLock(dt) {
+    if (overlayInputLockT > 0) {
+      overlayInputLockT = Math.max(0, overlayInputLockT - dt);
+      if (overlayInputLockT <= 0) applyOverlayInputLock();
+    }
   }
   function hidePlayControls() {
     var app = document.getElementById("app");
@@ -8454,6 +8487,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     paintWeaponHud();
     hidePlayControls();
     overlay.classList.remove("hidden");
+    if (typeof lockOverlayInput === "function") lockOverlayInput(0.8);
     diffsEl.classList.add("hidden");
     titleEl.textContent = "花生被抓到了！";
     subtitle.textContent = "IKEA猩猩　·　DJUNGELSKOG";
@@ -8477,6 +8511,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     paintWeaponHud();
     hidePlayControls();
     overlay.classList.remove("hidden");
+    if (typeof lockOverlayInput === "function") lockOverlayInput(0.8);
     diffsEl.classList.add("hidden");
     titleEl.textContent = "花生保護了雨林！";
     subtitle.textContent = "IKEA猩猩　·　DJUNGELSKOG";
@@ -8492,6 +8527,8 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
   function showStart() {
     state = "start";
+    overlayInputLockT = 0;
+    if (typeof applyOverlayInputLock === "function") applyOverlayInputLock();
     hidePlayControls();
     hud.classList.remove("show");
     meters.classList.remove("show");
@@ -8620,6 +8657,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     } else seagull.on = false;
   }
   function update(dt) {
+    if (typeof tickOverlayInputLock === "function") tickOverlayInputLock(dt);
     if (previewFreeze) {
       if (typeof paintCooldown === "function") paintCooldown();
       return;
@@ -8725,7 +8763,14 @@ function drawFig(c, x, y, rot, scale, cut) {
       }
     }
     if (bossHitT > 0) bossHitT -= dt;
-    if (bossIntro > 0) bossIntro -= dt;
+    if (bossIntro > 0) {
+      bossIntro -= dt;
+      if (bossIntro <= 0) {
+        bossIntro = 0;
+        if (typeof paintUltHud === "function") paintUltHud();
+        if (typeof paintAtkBtn === "function") paintAtkBtn();
+      }
+    }
     if (monsterStun > 0) monsterStun -= dt;
 
     var margin = (typeof playerEdgeMargin === "function") ? playerEdgeMargin() : Math.min(48, cssW * 0.13);
@@ -9035,7 +9080,10 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
 
   function bind() {
-    btn.addEventListener("click", function () { audio.ensure(); startGame(); });
+    btn.addEventListener("click", function (e) {
+      if (typeof overlayInputLocked === "function" && overlayInputLocked()) { if (e) e.preventDefault(); return; }
+      audio.ensure(); startGame();
+    });
     muteBtn.addEventListener("click", function (e) {
       e.stopPropagation();
       audio.ensure();
@@ -9067,11 +9115,14 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (k === "ArrowRight" || k === "d" || k === "D") { keys.right = true; e.preventDefault(); }
       if (k === "Enter") {
         e.preventDefault();
+        /* Never keyboard-replay a finished run — wait for 再玩一次. */
+        if (state === "win" || state === "over") return;
         if (state !== "play" && state !== "boss") { audio.ensure(); startGame(); }
       }
       if (k === " " || k === "Spacebar") {
         e.preventDefault();
         if (state === "play" || state === "boss") { fireHeld = 1; audio.ensure(); tryFire(true); }
+        else if (state === "win" || state === "over") return;
         else { audio.ensure(); startGame(); }
       }
       if (k === "m" || k === "M") {
@@ -9217,7 +9268,11 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (typeof tryAdvanceCaption === "function") tryAdvanceCaption();
     });
     var gr = document.getElementById("guideReplay");
-    if (gr) gr.addEventListener("click", function (e) { e.stopPropagation(); if (typeof replayTutorial === "function") replayTutorial(); });
+    if (gr) gr.addEventListener("click", function (e) {
+      e.stopPropagation();
+      if (typeof overlayInputLocked === "function" && overlayInputLocked()) { e.preventDefault(); return; }
+      if (typeof replayTutorial === "function") replayTutorial();
+    });
     if (ultBtn) {
       function ultPress(e) {
         audio.ensure();
@@ -10938,6 +10993,211 @@ function drawFig(c, x, y, rot, scale, cut) {
       growth: growth, grab: +((grab || threat || 0).toFixed ? (grab || threat || 0).toFixed(1) : (grab || threat || 0)),
       lane: qaLaneBreaches || 0
     };
+  };
+  window.__qaUltVisible = function () {
+    var el = document.getElementById("ultBtn");
+    if (!el) return { present: false, visible: false };
+    var s = window.getComputedStyle(el);
+    var vis = s.display !== "none" && s.visibility !== "hidden" && parseFloat(s.opacity || "1") > 0.05 && el.classList.contains("show");
+    return {
+      present: true, visible: !!vis, show: el.classList.contains("show"), ready: el.classList.contains("ready"),
+      display: s.display, opacity: s.opacity, touchMode: !!touchMode, state: state,
+      meter: typeof ultMeter === "undefined" ? null : +ultMeter.toFixed(2),
+      idle: !!(document.getElementById("app") && document.getElementById("app").classList.contains("ui-idle"))
+    };
+  };
+  window.__qaAtkVisible = function () {
+    var atk = document.getElementById("atkBtn");
+    var desk = document.getElementById("deskAtk");
+    function vis(el) {
+      if (!el) return false;
+      var s = window.getComputedStyle(el);
+      return s.display !== "none" && s.visibility !== "hidden" && parseFloat(s.opacity || "1") > 0.05 && el.classList.contains("show");
+    }
+    return { atk: vis(atk), desk: vis(desk), locked: !!(atk && atk.classList.contains("locked")) || !!(desk && desk.classList.contains("locked")), stage: stageIdx(), touchMode: !!touchMode };
+  };
+  window.__qaBootBoss = function (opts) {
+    opts = opts || {};
+    window.__skipTutorial = true; window.__qaAuto = true; previewFreeze = 0; introHold = 0;
+    if (opts.touch) touchMode = true; else touchMode = false;
+    difficulty = opts.diff || "easy";
+    startGame();
+    if (guide) { guide.on = 0; if (typeof hideGuideCard === "function") hideGuideCard(); }
+    if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+    introHold = 0;
+    currentCostume = "snow_prince"; collected.snow_prince = 1;
+    growth = opts.growth != null ? opts.growth : 100;
+    startBoss();
+    bossIntro = 0;
+    if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+    if (typeof syncPlayControls === "function") syncPlayControls();
+    if (typeof paintUltHud === "function") paintUltHud();
+    if (typeof paintAtkBtn === "function") paintAtkBtn();
+    document.body.classList.toggle("desk-atk", !touchMode);
+    return { state: state, touchMode: !!touchMode };
+  };
+  window.__qaDesktopUlt = function () {
+    var issues = [], rec = { cases: {} };
+    function tick(n) { var k; for (k = 0; k < n; k++) update(1 / 30); }
+    function chargeAndFire() {
+      ultMeter = (typeof ULT_MAX !== "undefined" ? ULT_MAX : 100);
+      ultFX = { on: 0, t: 0, dur: 1.55, id: null, didDmg: 0, dmgAt: 0.52 };
+      if (typeof paintUltHud === "function") paintUltHud();
+      var vis = window.__qaUltVisible();
+      var atk = window.__qaAtkVisible();
+      var before = !!(ultFX && ultFX.on);
+      if (typeof tryUlt === "function") tryUlt();
+      var fired = !!(ultFX && ultFX.on) && !before;
+      return { ult: vis, atk: atk, fired: fired, meterAfter: +((ultMeter || 0).toFixed ? ultMeter.toFixed(2) : ultMeter) };
+    }
+    function keyFire(key) {
+      ultMeter = (typeof ULT_MAX !== "undefined" ? ULT_MAX : 100);
+      ultFX = { on: 0, t: 0, dur: 1.55, id: null, didDmg: 0, dmgAt: 0.52 };
+      if (typeof paintUltHud === "function") paintUltHud();
+      var ev = new KeyboardEvent("keydown", { key: key, bubbles: true, cancelable: true });
+      window.dispatchEvent(ev);
+      return !!(ultFX && ultFX.on);
+    }
+    /* 1. fresh start from menu */
+    if (typeof showStart === "function") showStart();
+    rec.cases.fresh = (function () {
+      window.__qaBootBoss({ touch: false, growth: 100 });
+      var r = chargeAndFire();
+      if (!r.ult.visible) issues.push("fresh: 大招 not visible on desktop");
+      if (!r.fired) issues.push("fresh: tryUlt did not fire");
+      if (!r.atk.desk) issues.push("fresh: desktop attack hint not visible at 超級花生");
+      if (r.atk.atk) issues.push("fresh: mobile atkBtn showing on desktop");
+      r.keyF = keyFire("f");
+      if (!r.keyF) issues.push("fresh: F key did not fire 大招");
+      return r;
+    })();
+    /* 2. 再玩一次 after win */
+    rec.cases.replay = (function () {
+      window.__qaBootBoss({ touch: false });
+      score = 10; winGame();
+      if (state !== "win") issues.push("replay: not win after winGame");
+      if ((window.__qaVisiblePlayControls() || []).indexOf("ultBtn") >= 0) issues.push("replay: 大招 still visible on win overlay");
+      startGame();
+      if (guide) { guide.on = 0; if (typeof hideGuideCard === "function") hideGuideCard(); }
+      introHold = 0; growth = 100; startBoss(); bossIntro = 0;
+      if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+      if (typeof syncPlayControls === "function") syncPlayControls();
+      var r = chargeAndFire();
+      if (!r.ult.visible) issues.push("replay: 大招 not visible after 再玩一次");
+      if (!r.fired) issues.push("replay: tryUlt did not fire after 再玩一次");
+      return r;
+    })();
+    /* 3. retry after lose */
+    rec.cases.retry = (function () {
+      window.__qaBootBoss({ touch: false });
+      caught();
+      if (state !== "over") issues.push("retry: not over after caught");
+      if ((window.__qaVisiblePlayControls() || []).indexOf("ultBtn") >= 0) issues.push("retry: 大招 still visible on lose overlay");
+      startGame();
+      if (guide) { guide.on = 0; if (typeof hideGuideCard === "function") hideGuideCard(); }
+      introHold = 0; growth = 100; startBoss(); bossIntro = 0;
+      if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+      if (typeof syncPlayControls === "function") syncPlayControls();
+      var r = chargeAndFire();
+      if (!r.ult.visible) issues.push("retry: 大招 not visible after lose retry");
+      if (!r.fired) issues.push("retry: tryUlt did not fire after lose retry");
+      return r;
+    })();
+    /* 4. back to menu then start again */
+    rec.cases.menu = (function () {
+      window.__qaBootBoss({ touch: false });
+      winGame();
+      showStart();
+      if (state !== "start") issues.push("menu: showStart did not reach start");
+      if ((window.__qaVisiblePlayControls() || []).indexOf("ultBtn") >= 0) issues.push("menu: 大招 visible on start menu");
+      window.__qaBootBoss({ touch: false });
+      var r = chargeAndFire();
+      if (!r.ult.visible) issues.push("menu: 大招 not visible after menu restart");
+      if (!r.fired) issues.push("menu: tryUlt did not fire after menu restart");
+      r.keyShift = keyFire("Shift");
+      if (!r.keyShift) issues.push("menu: Shift key did not fire 大招");
+      return r;
+    })();
+    rec.midUnlock = (function () {
+      window.__skipTutorial = true; window.__qaAuto = true; previewFreeze = 0; touchMode = false;
+      difficulty = "easy"; startGame();
+      if (guide) { guide.on = 0; if (typeof hideGuideCard === "function") hideGuideCard(); }
+      introHold = 0; growth = 10;
+      if (typeof paintAtkBtn === "function") paintAtkBtn();
+      var before = window.__qaAtkVisible();
+      growth = 28;
+      if (typeof paintAtkBtn === "function") paintAtkBtn();
+      var after = window.__qaAtkVisible();
+      if (after.desk && after.locked) issues.push("mid-peanut: desk atk still locked");
+      if (!after.desk) issues.push("mid-peanut: desktop attack hint not shown after 中花生");
+      return { before: before, after: after };
+    })();
+    return { pass: issues.length === 0, issues: issues, rec: rec };
+  };
+  window.__qaMobileUlt = function () {
+    var issues = [];
+    window.__qaBootBoss({ touch: true, growth: 100 });
+    ultMeter = (typeof ULT_MAX !== "undefined" ? ULT_MAX : 100);
+    if (typeof paintUltHud === "function") paintUltHud();
+    if (typeof paintAtkBtn === "function") paintAtkBtn();
+    var vis = window.__qaUltVisible();
+    var atk = window.__qaAtkVisible();
+    if (!vis.visible) issues.push("mobile: 大招 not visible during boss");
+    if (!atk.atk) issues.push("mobile: 攻擊 button not visible during boss");
+    var fired = false;
+    if (typeof tryUlt === "function") tryUlt();
+    fired = !!(ultFX && ultFX.on);
+    if (!fired) issues.push("mobile: tryUlt did not fire");
+    /* overlay must hide it */
+    winGame();
+    var after = window.__qaUltVisible();
+    if (after.visible) issues.push("mobile: 大招 still visible on win overlay");
+    return { pass: issues.length === 0, issues: issues, vis: vis, atk: atk, fired: fired, afterWin: after };
+  };
+  window.__qaOverlayHold = function (kind, device) {
+    var issues = [], rec = {};
+    window.__qaBootBoss({ touch: device === "mobile", growth: 100, diff: "easy" });
+    if (kind === "over") caught(); else { score = 12; winGame(); }
+    rec.state = state;
+    rec.lock = overlayInputLockT;
+    rec.controls = window.__qaVisiblePlayControls ? window.__qaVisiblePlayControls() : [];
+    if (rec.controls.length) issues.push("controls visible: " + rec.controls.join(","));
+    rec.started = 0;
+    /* keyboard must not replay */
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: " ", bubbles: true, cancelable: true }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true, cancelable: true }));
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: "F", bubbles: true, cancelable: true }));
+    if (state === "play" || state === "boss") { issues.push("keyboard restarted immediately"); rec.started = 1; }
+    /* button click during lock must not replay */
+    if (btn) btn.click();
+    if (state === "play" || state === "boss") { issues.push("再玩一次 click during lock restarted"); rec.started = 1; }
+    rec.stateDuringLock = state;
+    /* after 0.8s the button may start a new run */
+    var k;
+    for (k = 0; k < 30; k++) update(1 / 30);
+    rec.lockAfter = overlayInputLockT;
+    rec.stateAfterWait = state;
+    if (overlayInputLockT > 0.05) issues.push("lock still on after 1s: " + overlayInputLockT);
+    if (btn) btn.click();
+    rec.stateAfterClick = state;
+    if (state !== "play" && state !== "boss") issues.push("再玩一次 click after lock did not start (state=" + state + ")");
+    rec.tagline = tagline && tagline.textContent;
+    rec.btn = btn && btn.textContent;
+    rec.btn2Hidden = !btn2 || !!btn2.hidden;
+    if (/下一關|第\s*\d+\s*關/.test((rec.tagline || "") + (rec.btn || ""))) issues.push("next-level copy");
+    return { pass: issues.length === 0, issues: issues, rec: rec };
+  };
+  window.__qaDesktopUltPreview = function () {
+    window.__qaBootBoss({ touch: false, growth: 100, diff: "easy" });
+    ultMeter = (typeof ULT_MAX !== "undefined" ? ULT_MAX : 100);
+    if (typeof paintUltHud === "function") paintUltHud();
+    if (typeof paintAtkBtn === "function") paintAtkBtn();
+    if (typeof paintHud === "function") paintHud();
+    document.body.classList.add("desk-atk");
+    previewFreeze = 1;
+    var vis = window.__qaUltVisible();
+    var atk = window.__qaAtkVisible();
+    return { ult: vis, atk: atk, cssW: cssW, cssH: cssH };
   };
   window.__qaVisiblePlayControls = function () {
     var ids = ["ultBtn", "atkBtn", "pads", "deskAtk", "atkCallout", "tempWep", "costumeBanner", "atkUnlockCard", "enemyIntro"], hit = [], i, el, s;
