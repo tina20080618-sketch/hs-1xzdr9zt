@@ -1928,19 +1928,25 @@
     c.restore();
   }
 
-    function drawRottenBanana(c, x, y, rot, scale, t) {
+    function drawRottenBanana(c, x, y, rot, scale, t, look) {
     c.save();
     /* Visual wobble only — hitbox stays on it.x / it.y. */
     c.translate(x + Math.sin(t * 7.2) * 3.2, y);
     c.rotate(rot + Math.sin(t * 5.4) * 0.14);
     c.scale(scale, scale);
 
-    /* Dark sickly halo so it reads against the jungle. */
+    var bruised = look === "bruise" || look === true;
+    /* Dark sickly halo so it reads against the jungle. Bruised swat-rot is brown, not fly-green. */
     c.save();
     c.globalAlpha = 0.28;
     var halo = c.createRadialGradient(0, 0, 6, 0, 0, 44);
-    halo.addColorStop(0, "rgba(40, 70, 20, 0.9)");
-    halo.addColorStop(1, "rgba(20, 30, 10, 0)");
+    if (bruised) {
+      halo.addColorStop(0, "rgba(90, 50, 12, 0.95)");
+      halo.addColorStop(1, "rgba(40, 20, 4, 0)");
+    } else {
+      halo.addColorStop(0, "rgba(40, 70, 20, 0.9)");
+      halo.addColorStop(1, "rgba(20, 30, 10, 0)");
+    }
     c.fillStyle = halo;
     c.beginPath();
     c.arc(0, 0, 44, 0, Math.PI * 2);
@@ -1950,17 +1956,35 @@
     var w = 44, h = 72;
     bananaShape(c, w, h);
     var g = c.createLinearGradient(-16, -24, 18, 28);
-    g.addColorStop(0, "#2A2814");
-    g.addColorStop(0.2, "#1A140C");
-    g.addColorStop(0.45, "#0C0A08");
-    g.addColorStop(0.75, "#15180C");
-    g.addColorStop(1, "#050403");
+    if (bruised) {
+      g.addColorStop(0, "#7A4A18");
+      g.addColorStop(0.22, "#5A3210");
+      g.addColorStop(0.5, "#3A1E0A");
+      g.addColorStop(0.78, "#4A280C");
+      g.addColorStop(1, "#1E1006");
+    } else {
+      g.addColorStop(0, "#2A2814");
+      g.addColorStop(0.2, "#1A140C");
+      g.addColorStop(0.45, "#0C0A08");
+      g.addColorStop(0.75, "#15180C");
+      g.addColorStop(1, "#050403");
+    }
     c.fillStyle = g;
     c.fill();
-    c.strokeStyle = "rgba(20, 40, 10, 0.85)";
+    c.strokeStyle = bruised ? "rgba(70, 36, 8, 0.9)" : "rgba(20, 40, 10, 0.85)";
     c.lineWidth = 2;
     c.stroke();
 
+    if (bruised) {
+      /* Brown bruises — no green mold, so it is not the fruit-fly spoilage. */
+      c.fillStyle = "rgba(40, 20, 8, 0.88)";
+      [[-6, -10, 8, 5.5], [7, 10, 7, 5], [0, 18, 6, 4], [8, -18, 5.5, 4], [-8, 8, 6, 4.5]].forEach(function (p) {
+        c.beginPath();
+        c.ellipse(p[0], p[1], p[2], p[3], 0.4, 0, Math.PI * 2);
+        c.fill();
+      });
+      c.fillStyle = "rgba(20, 10, 4, 0.92)";
+    } else {
     /* Mold, not leftover yellow (yellow made it look like a good banana). */
     c.fillStyle = "rgba(70, 110, 30, 0.72)";
     [[-6, -10, 7, 5], [7, 10, 6, 4.5], [0, 18, 5, 3.5]].forEach(function (p) {
@@ -1969,6 +1993,7 @@
       c.fill();
     });
     c.fillStyle = "rgba(8, 6, 4, 0.92)";
+    }
     [[1, 0, 8, 6], [9, -16, 6, 5], [-7, 16, 7, 5], [5, 24, 5, 3.5], [-3, -24, 5, 4], [11, 4, 4, 3.2], [-10, 4, 4.5, 3]].forEach(function (p) {
       c.beginPath();
       c.ellipse(p[0], p[1], p[2], p[3], 0.3, 0, Math.PI * 2);
@@ -1987,7 +2012,7 @@
     c.fill();
 
     /* Strong stink lines */
-    c.strokeStyle = "rgba(160, 220, 70, 0.92)";
+    c.strokeStyle = bruised ? "rgba(200, 140, 50, 0.92)" : "rgba(160, 220, 70, 0.92)";
     c.lineWidth = 2.4;
     c.lineCap = "round";
     for (var i = 0; i < 5; i++) {
@@ -1998,7 +2023,8 @@
       c.stroke();
     }
 
-    /* Buzzing flies */
+    /* Buzzing flies stay on naturally spawned rotten fruit, not leopard-bruised ones. */
+    if (!bruised)
     for (var f = 0; f < 4; f++) {
       var a = t * 3.1 + f * (Math.PI * 0.55);
       var fx = Math.cos(a) * 28;
@@ -2160,7 +2186,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     else if (it.type === "banana") drawBanana(ctx, it.x, it.y, it.rot, sc, false);
     else if (it.type === "golden") drawBanana(ctx, it.x, it.y, it.rot, sc, true);
     else if (it.type === "fig") drawFig(ctx, it.x, it.y, it.rot, sc, it.variant === 1);
-    else if (it.type === "rotten") drawRottenBanana(ctx, it.x, it.y, it.rot, sc, t + it.phase);
+    else if (it.type === "rotten") drawRottenBanana(ctx, it.x, it.y, it.rot, sc, t + it.phase, it.leopardRot ? "bruise" : null);
     else if (it.type === "allen") drawAllen(ctx, it.x, it.y, it.rot, sc);
     else if (it.type === "bonus") drawBonusItem(ctx, it, t);
     else if (it.type === "bossBuff") drawBossBuff(it, t);
@@ -3153,6 +3179,18 @@ function drawFig(c, x, y, rot, scale, cut) {
   function isGoodFruit(it) {
     return it && it.type !== "rotten" && it.type !== "allen";
   }
+  function rottenScoreLoss() {
+    if (difficulty === "easy") return 8;
+    if (difficulty === "hard") return 22;
+    if (difficulty === "hell") return 30;
+    return 14;
+  }
+  function rottenTummyDur() {
+    if (difficulty === "easy") return 1.15;
+    if (difficulty === "hard") return 1.9;
+    if (difficulty === "hell") return 2.2;
+    return 1.5;
+  }
   function pickSpawnX(type, vy) {
     var margin = 36;
     var lo = margin, hi = cssW - margin;
@@ -3533,13 +3571,15 @@ function drawFig(c, x, y, rot, scale, cut) {
     var mp = mouthPos();
     if (it.type === "rotten") {
       combo = 0;
-      score = Math.max(0, score - 5);
+      var loss = (typeof rottenScoreLoss === "function") ? rottenScoreLoss() : 5;
+      score = Math.max(0, score - loss);
       addThreat(7);
-      tummyT = 3;
+      tummyT = Math.max(tummyT || 0, (typeof rottenTummyDur === "function") ? rottenTummyDur() : 3);
       audio.tummy();
       floater(mp.x, mp.y - 40, "拉肚子了！💩", "#C8E06A", 26);
       spawnPuffs(player.x, player.y - 20);
       burst(mp.x, mp.y, "#8A9A3A", 10, "spark");
+      if (it.leopardRot) window.__leopardRotEat = (window.__leopardRotEat || 0) + 1;
       paintHud();
       return;
     }
@@ -4063,13 +4103,13 @@ function drawFig(c, x, y, rot, scale, cut) {
     fruit_fly: "會飛上去把香蕉弄發霉。發霉香蕉還能接，但分數比較少。",
     snake: "小花蛇會把你快接到的香蕉黏到遠處！倒數結束前走過去救，救回來就只是那根香蕉；倒數結束會被吃掉還會扣分。",
     honey_badger: "會挖出假香蕉誘你去接（沒分數）。看到腳下紅圈或「躲開！」要先走開，挖擊打在花生站的位置。",
-    leopard: "會盯上你快接到的香蕉，一掌拍走帶走！看到預兆要先去接。",
+    leopard: "會提早拍高處的香蕉，拍爛變成褐色爛香蕉！接了會扣分還會拉肚子，看到「要拍了！」要躲開。",
     crocodile: "最能吃的小怪！張大嘴要咬時，圈住的香蕉會被一口吃掉。先搶回來！",
     gorilla: "會丟木頭、跺地。看紅區閃！"
   };
   var GUIDE_STEPS = [
     { icon: "🍌", line: "左右移動，接住從上面掉下來的香蕉，讓花生長大！" },
-    { icon: "🚫", line: "碰到小怪不會扣血，也不會擋路。每種小怪壞招不同：有的偷香蕉、有的弄發霉、有的黏住或拍走香蕉。打牠就會停！" },
+    { icon: "🚫", line: "碰到小怪不會扣血，也不會擋路。每種小怪壞招不同：有的偷香蕉、有的弄發霉、有的黏住或把香蕉拍爛。打牠就會停！" },
     { icon: "👊", line: "變成「中花生」後才能攻擊。按「攻擊」鈕或空白鍵打小怪，把香蕉搶回來。" },
     { icon: "🎁", line: "打倒小怪會掉武器，記得撿起來用！" },
     { icon: "⚠️", line: "偶爾會有「！」和紅標記從上面砸下來，往旁邊閃。危險時莎莎哥哥會來幫忙。" },
@@ -6378,42 +6418,88 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (Math.abs(it.x - player.x) / walk > tFall + 0.18) return false;
     return true;
   }
+  function peanutHeadDir() {
+    if (pointerDown && typeof targetX !== "undefined" && Math.abs(targetX - player.x) > 10)
+      return targetX >= player.x ? 1 : -1;
+    if (typeof keyVel !== "undefined" && Math.abs(keyVel) > 30) return keyVel > 0 ? 1 : -1;
+    if (keys && keys.left && !keys.right) return -1;
+    if (keys && keys.right && !keys.left) return 1;
+    return 0;
+  }
+  function peanutHeadX() {
+    var dir = peanutHeadDir();
+    var walk = (typeof peanutWalkSpd === "function") ? peanutWalkSpd() : 1400;
+    if (dir !== 0) return clamp(player.x + dir * Math.min(cssW * 0.28, walk * 0.32), 36, cssW - 36);
+    return player.x;
+  }
+  function fruitIsSwatTarget(it, lo, hi) {
+    /* Early, high in the fall — a banana 花生 could still catch, never already rotten.
+       On hard/hell the mouth circle is high, so a full fall can be shorter than 1.2s;
+       then we still swipe at the top of the drop, leaving enough time for the telegraph. */
+    if (!it || it.swat || it.taken || it.leopardRot || it.stuckT || it.decoy || it.mold || it.web || it.snakeEat) return false;
+    if (it.type === "rotten" || it.type === "allen") return false;
+    if (it.locked && !it._spitLock && !it._chompLock) return false;
+    if (it.type !== "banana" && it.type !== "golden" && it.type !== "fig") return false;
+    var cut = player.y - 6 * bodyScale() * fitScale();
+    var top = playTop() + 2;
+    if (it.y > cut - 8) return false;
+    if (it.y < top - 18) return false;
+    var tMouth = fruitTimeToCatch(it);
+    var hiB = hi != null ? hi : 2.5;
+    if (tMouth > hiB) return false;
+    var tele = (typeof minTelegraph === "function") ? minTelegraph(0.45) : 0.45;
+    var minLeft = tele + 0.17;
+    if (tMouth < minLeft) return false;
+    var span = Math.max(40, (cut - 8) - top);
+    var high = it.y <= top + span * 0.48;
+    var loB = lo != null ? lo : 1.2;
+    if (!high && tMouth < loB) return false;
+    var walk = (typeof peanutWalkSpd === "function") ? peanutWalkSpd() : 1400;
+    var tCut = fruitCatchTime(it);
+    if (tCut < minLeft) return false;
+    if (Math.abs(it.x - player.x) / walk > tCut + 0.18) return false;
+    return true;
+  }
   function fruitIsCatchableForSwat(it) {
-    return fruitIsCatchableNow(it, 1.35);
+    /* Splash can be slightly lower, but still in the early / high band. */
+    return fruitIsSwatTarget(it, 1.15, 2.6);
   }
   function pickSwatFruit() {
-    var best = null, bestS = 1e9, i, it, s, tFall;
+    var best = null, bestS = 1e9, i, it, s, tFall, mid, head;
+    mid = 1.7;
+    head = peanutHeadX();
     for (i = 0; i < items.length; i++) {
       it = items[i];
-      if (!fruitIsCatchableNow(it, 1.6)) continue;
+      if (!fruitIsSwatTarget(it, 1.2, 2.5) && !fruitIsCatchableForSwat(it)) continue;
       tFall = fruitTimeToCatch(it);
-      /* Start the swipe before the fruit enters the mouth circle, about 0.8s from a catch. */
-      if (tFall < 0.45 || tFall > 1.45) continue;
-      var walk = (typeof peanutWalkSpd === "function") ? peanutWalkSpd() : 1400;
-      s = tFall * 80 + Math.abs(it.x - (player.x || 0)) * 0.12;
-      /* Prefer a banana she is running toward, not one she already stands under. */
-      if (Math.abs(it.x - player.x) / walk < 0.18) s += 90;
+      s = Math.abs(tFall - mid) * 36 + Math.abs(it.x - head) * 0.16;
       if (s < bestS) { bestS = s; best = it; }
     }
     return best;
   }
   function swatFruit(it, fromX) {
-    if (!it) return;
-    /* Carry / bat it off-screen — it is gone, not just relocated. */
-    var dir = it.x >= player.x ? 1 : -1;
-    if (it.x < 50) dir = 1;
-    else if (it.x > cssW - 50) dir = -1;
-    var spd = difficulty === "easy" ? 620 : difficulty === "hell" ? 900 : difficulty === "hard" ? 820 : 720;
-    it.vx = dir * spd;
-    it.vy = -120;
+    if (!it || it.leopardRot || it.type === "rotten") return;
+    /* Stay in play as a brown rotten trap. Never remove or steal — that's the monkey's job. */
+    var dest = peanutHeadX();
+    var gap = dest - it.x;
+    var vx = clamp(gap * 2.4, -260, 260);
+    if (Math.abs(vx) < 70) vx = (gap >= 0 ? 1 : -1) * 90;
+    it.vx = vx;
+    it.vy = Math.max(it.vy || 0, 80);
+    it.rotv = (it.rotv || 0) + (vx > 0 ? 2.2 : -2.2);
+    it.leopardRot = 1;
     it.swat = 1;
-    it.taken = 1;
-    it.locked = 1;
-    it._takeT = 0.55;
+    it.mold = 0;
+    it.flyCloud = 0;
+    it.wasType = it.type;
+    it.type = "rotten";
+    it.locked = 0;
+    it.taken = 0;
+    it.rotAt = (typeof timeAlive !== "undefined") ? timeAlive : 0;
     window.__swatN = (window.__swatN || 0) + 1;
-    window.__leopardTake = (window.__leopardTake || 0) + 1;
-    burst(it.x, it.y, "#FFD45A", 12, "spark");
-    floater(it.x, it.y - 16, "被小豹帶走了！", "#FF8A8A", 22);
+    window.__leopardRot = (window.__leopardRot || 0) + 1;
+    burst(it.x, it.y, "#6B3A12", 12, "spark");
+    floater(it.x, it.y - 16, "拍爛了！", "#C4783A", 22);
   }
   function stepLeopard(mn, dt, mul, wind0, freq, floor) {
     /* Telegraphed swipe that can bat several bananas, plus a quick second swipe on hard/hell. Never enters 花生's lane. */
@@ -6460,7 +6546,7 @@ function drawFig(c, x, y, rot, scale, cut) {
         mn.t = (typeof minTelegraph === "function")
           ? minTelegraph(difficulty === "easy" ? 0.7 : difficulty === "medium" ? 0.58 : difficulty === "hard" ? 0.5 : 0.45)
           : 0.5;
-        mn.warnX = sw.x; mn.warnLabel = "要拍走了！";
+        mn.warnX = sw.x; mn.warnLabel = "要拍了！";
         if (audio.minionWarn) audio.minionWarn("leopard");
         return;
       }
@@ -14226,8 +14312,14 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (mn._actCd > 0.05) mn._actCd = 0;
       update(1 / 30);
       fr = items[0];
-      if (kind === "swat") {
-        if (fr && fr.swat) break;
+      if (kind === "swat" || kind === "rot" || kind === "fall") {
+        if (fr && (fr.leopardRot || fr.type === "rotten")) {
+          if (kind === "fall" || kind === "rot") {
+            var extra = 0;
+            for (extra = 0; extra < 14; extra++) update(1 / 30);
+          }
+          break;
+        }
       } else if (mn.state === "swatWind" || mn.state === "swat") break;
     }
     previewFreeze = 1;
@@ -14242,6 +14334,9 @@ function drawFig(c, x, y, rot, scale, cut) {
       catchCut: +cut.toFixed(1),
       catchable: !!(fr && window.__qaFruitCatchable(fr)) || !!(fr && fr.swat),
       swat: !!(fr && fr.swat),
+      leopardRot: !!(fr && fr.leopardRot),
+      fruitType: fr && fr.type,
+      taken: !!(fr && fr.taken),
       playerY: +player.y.toFixed(1)
     };
   };
@@ -14489,6 +14584,8 @@ function drawFig(c, x, y, rot, scale, cut) {
       window.__buryN = 0;
       window.__webN = 0;
       window.__leopardTake = 0;
+      window.__leopardRot = 0;
+      window.__leopardRotEat = 0;
       qaSteals = 0;
     }
     var origCatch = catchItem;
@@ -14587,6 +14684,27 @@ function drawFig(c, x, y, rot, scale, cut) {
           }
         }
         if (best) targetX = best.x;
+        /* A just-rotted banana can still be eaten during a short notice delay, or
+           if it was nudged into the path of a good fruit the bot is already chasing. */
+        var rotHit = null, age, noticed;
+        for (i = 0; i < items.length; i++) {
+          it = items[i];
+          if (!it || !it.leopardRot || it.type !== "rotten") continue;
+          age = timeAlive - (it.rotAt || 0);
+          tMouth = fruitTimeToCatch(it);
+          if (tMouth < -0.05 || tMouth > 1.6) continue;
+          noticed = age >= 0.42;
+          if (!noticed && !best && Math.abs(it.x - player.x) < 70) {
+            best = it;
+            targetX = it.x;
+          }
+          if (noticed && tMouth < 0.7 && Math.abs(it.x - player.x) < 56) rotHit = it;
+        }
+        if (rotHit && (!best || best.type === "rotten" || Math.abs(best.x - rotHit.x) > 36)) {
+          if (player.x <= rotHit.x) targetX = rotHit.x - 70;
+          else targetX = rotHit.x + 70;
+          targetX = clamp(targetX, 40, cssW - 40);
+        }
       }
       keys.left = player.x > targetX + 6;
       keys.right = player.x < targetX - 6;
@@ -14606,8 +14724,9 @@ function drawFig(c, x, y, rot, scale, cut) {
       return +(s / a.length).toFixed(2);
     }
     var lostEat = (window.__snakeEat || 0) + (window.__chompN || 0) + (window.__buryN || 0) + (qaSteals || 0);
-    /* After-fix leopard will increment __leopardTake; before, swats are not losses. */
     var take = window.__leopardTake || 0;
+    var rotN = window.__leopardRot || 0;
+    var rotEat = window.__leopardRotEat || 0;
     return {
       kind: kind || "none",
       diff: diff,
@@ -14622,12 +14741,15 @@ function drawFig(c, x, y, rot, scale, cut) {
       webN: window.__webN || 0,
       swatN: window.__swatN || 0,
       leopardTake: take,
+      leopardRot: rotN,
+      leopardRotEat: rotEat,
+      rotEatPerMin: +((rotEat * 60 / seconds).toFixed(2)),
       chompN: window.__chompN || 0,
       buryN: window.__buryN || 0,
       steals: qaSteals || 0,
-      lost: lostEat + take,
-      lostPerMin: +((lostEat + take) * 60 / seconds).toFixed(2),
-      eatenPerMin: +(((kind === "crocodile" ? (window.__chompN || 0) : kind === "snake" ? (window.__snakeEat || 0) : kind === "leopard" ? take : lostEat + take) * 60 / seconds).toFixed(2)),
+      lost: lostEat + rotEat,
+      lostPerMin: +((lostEat + rotEat) * 60 / seconds).toFixed(2),
+      eatenPerMin: +(((kind === "crocodile" ? (window.__chompN || 0) : kind === "snake" ? (window.__snakeEat || 0) : kind === "leopard" ? rotEat : lostEat + rotEat) * 60 / seconds).toFixed(2)),
       atkCount: atkStarts.length,
       atkIntervalAvg: avg(gaps),
       atkIntervals: gaps.slice(0, 12),
@@ -14663,8 +14785,9 @@ function drawFig(c, x, y, rot, scale, cut) {
     var cut = player.y - 6 * bodyScale() * fitScale();
     var fy = Math.min(playTop() + 50, cut - 50);
     var fruits = [], k, it;
-    for (k = 0; k < 4; k++) {
-      it = { type: "banana", x: player.x + (k - 1) * 28, y: fy + (k % 2) * 16, vy: 46, vx: 0, rot: 0, rotv: 0.2, phase: k, variant: 0, scale: 1, sway: 0, homing: false };
+    var nFruit = (kind === "leopard-rot" || kind === "leopard-fall") ? 2 : 4;
+    for (k = 0; k < nFruit; k++) {
+      it = { type: "banana", x: player.x + (k === 0 ? -10 : 70), y: fy + (k * 8), vy: kind.indexOf("leopard-rot") === 0 || kind === "leopard-fall" ? 70 : 46, vx: 0, rot: 0, rotv: 0.2, phase: k, variant: 0, scale: 1, sway: 0, homing: false };
       items.push(it);
       fruits.push(it);
     }
@@ -14684,15 +14807,24 @@ function drawFig(c, x, y, rot, scale, cut) {
       }
     } else if (kind === "snake") {
       if (fruits[0] && typeof applyFruitWeb === "function") applyFruitWeb(fruits[0], mn);
-    } else if (kind === "leopard") {
+    } else if (kind === "leopard" || kind === "leopard-swat") {
       if (mn && fruits[0]) {
         mn.state = "swatWind";
         mn.steal = fruits[0];
-        mn.t = 0.2;
+        mn.t = 0.55;
         mn.warnX = fruits[0].x;
-        mn.warnLabel = "要拍走了！";
-        for (i = 0; i < 8; i++) update(1 / 30);
-        if (fruits[0] && !fruits[0].taken && typeof swatFruit === "function") swatFruit(fruits[0], mn.x);
+        mn.warnLabel = "要拍了！";
+        mn.y = floorY();
+      }
+    } else if (kind === "leopard-rot" || kind === "leopard-fall") {
+      if (mn && fruits[0]) {
+        mn.state = "chase";
+        mn.steal = null;
+        mn.y = floorY();
+        mn.x = cssW * 0.62;
+        if (typeof swatFruit === "function") swatFruit(fruits[0], mn.x);
+        /* Let the brown banana fall a little and the burst thin out, keep the popup. */
+        for (i = 0; i < 12; i++) update(1 / 30);
       }
     } else if (kind === "croc-wind") {
       if (mn) {
@@ -14724,6 +14856,8 @@ function drawFig(c, x, y, rot, scale, cut) {
     rec.lockX = mn && mn._lockX != null ? +mn._lockX.toFixed(1) : null;
     rec.pinX = fruits[0] && fruits[0].pinX != null ? +fruits[0].pinX.toFixed(1) : null;
     rec.taken = !!(fruits[0] && fruits[0].taken);
+    rec.leopardRot = !!(fruits[0] && fruits[0].leopardRot);
+    rec.fruitType = fruits[0] && fruits[0].type;
     rec.web = !!(fruits[0] && fruits[0].web);
     rec.chompN = window.__chompN || 0;
     rec.lockOnPlayer = !!(kind === "badger" && rec.lockX != null && Math.abs(rec.lockX - rec.playerX) < 8);
