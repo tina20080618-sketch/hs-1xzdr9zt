@@ -2629,8 +2629,8 @@ function drawFig(c, x, y, rot, scale, cut) {
   var SPECIES_ORDER = ["monkey", "fruit_fly", "snake", "leopard", "honey_badger", "crocodile"];
   var speciesKills = 0;
   var killedKinds = {};
-  var harassIdx = 0;
-  var nextHarassT = 0;
+  var qaSpeciesAliveMax = 0;
+  var qaUnkilledExits = [];
 
 
   function paintMute() {
@@ -3881,27 +3881,12 @@ function drawFig(c, x, y, rot, scale, cut) {
     passers = [];
     speciesKills = 0;
     killedKinds = {};
-    harassIdx = 0;
-    nextHarassT = 0.25;
+    nextEnemyT = (difficulty === "easy")
+      ? ((typeof minionHandoffGap === "function") ? minionHandoffGap() : 1.5)
+      : 0.25;
+    if (typeof resetSpeciesInvariant === "function") resetSpeciesInvariant();
     window.__seqLog = [];
     if (typeof paintKillProg === "function") paintKillProg();
-  }
-  function harassGap() {
-    /* Tight handoff so the early field on medium+ stays busy. */
-    if (difficulty === "hell") return 0.35;
-    if (difficulty === "hard") return 0.5;
-    return 0.85;
-  }
-  function harassLeaveT() {
-    if (difficulty === "hell") return 7;
-    if (difficulty === "hard") return 8;
-    return 10;
-  }
-  function nextHarassKind() {
-    var order = SPECIES_ORDER || ["monkey", "fruit_fly", "snake", "leopard", "honey_badger", "crocodile"];
-    var id = order[(harassIdx || 0) % order.length];
-    harassIdx = (harassIdx || 0) + 1;
-    return id;
   }
   function minionHandoffGap() {
     /* Short calm beat after a kill (or after the attack unlocks) before the next species walks in. */
@@ -3909,8 +3894,49 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (difficulty === "hard") return 1.35;
     return 1.5;
   }
+  function resetSpeciesInvariant() {
+    qaSpeciesAliveMax = 0;
+    qaUnkilledExits = [];
+  }
+  function isSpeciesMinion(mn) {
+    if (!mn || !mn.kind) return false;
+    var order = SPECIES_ORDER || ["monkey", "fruit_fly", "snake", "leopard", "honey_badger", "crocodile"];
+    return order.indexOf(mn.kind) >= 0;
+  }
+  function countSpeciesAlive() {
+    var n = 0, i, mn;
+    for (i = 0; i < (minions || []).length; i++) {
+      mn = minions[i];
+      if (!isSpeciesMinion(mn)) continue;
+      if (mn.state === "dead") continue;
+      n++;
+    }
+    if (n > (qaSpeciesAliveMax || 0)) qaSpeciesAliveMax = n;
+    return n;
+  }
+  function noteUnkilledExit(mn, reason) {
+    if (state !== "play") return;
+    if (guide && guide.on) return;
+    if (!isSpeciesMinion(mn)) return;
+    if (mn.state === "dead" || (mn.hp != null && mn.hp <= 0) || mn._killed) return;
+    qaUnkilledExits.push({
+      t: +((typeof timeAlive === "number" ? timeAlive : 0).toFixed(2)),
+      kind: mn.kind,
+      hp: mn.hp,
+      maxHp: mn.maxHp,
+      state: mn.state,
+      reason: reason || "despawn"
+    });
+  }
+  function speciesInvariantSnapshot() {
+    if (typeof countSpeciesAlive === "function") countSpeciesAlive();
+    return {
+      maxAlive: qaSpeciesAliveMax || 0,
+      unkilledExits: (qaUnkilledExits || []).slice(),
+      pass: (qaSpeciesAliveMax || 0) <= 1 && !(qaUnkilledExits && qaUnkilledExits.length)
+    };
+  }
   function noteSpeciesKill(mn) {
-    if (mn && mn.harass) return;
     var id = mn && mn.kind;
     var order = SPECIES_ORDER || [];
     if (!id || order.indexOf(id) < 0) return;
@@ -3949,24 +3975,13 @@ function drawFig(c, x, y, rot, scale, cut) {
   function tickEnemySequence(dt) {
     if (state !== "play") return;
     if (guide && guide.on) return;
-    var st = stageIdx(), field = combatFieldClear(), id, def, last;
-    /* GUIDE_V3_HARASS: easy stays calm until 中花生. Medium+ get unkillable harassers from the start. */
-    if (st < 1) {
+    var st = stageIdx(), field = combatFieldClear(), id, def;
+    /* One official queue only. Easy stays empty until 中花生.
+       Medium/hard/hell spawn the monkey at the start; it stays until killed. */
+    if (st < 1 && difficulty === "easy") {
       pendingBossT = 0;
       nextEnemyT = (typeof minionHandoffGap === "function") ? minionHandoffGap() : 1.5;
-      if (difficulty === "easy") {
-        if (typeof tickPasserSpawn === "function") tickPasserSpawn(dt);
-        return;
-      }
-      if (field.alive > 0) return;
-      if (nextHarassT > 0) { nextHarassT -= dt; return; }
-      id = (typeof nextHarassKind === "function") ? nextHarassKind() : "monkey";
-      def = id && MINION_KINDS[id];
-      if (!def) return;
-      spawnMinion(def.tier, id);
-      last = minions[minions.length - 1];
-      if (last) last.harass = 1;
-      nextHarassT = (typeof harassGap === "function") ? harassGap() : 0.85;
+      if (typeof tickPasserSpawn === "function") tickPasserSpawn(dt);
       return;
     }
     if (field.alive > 0) { pendingBossT = 0; return; }
@@ -4112,7 +4127,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     enemyQueue = []; nextEnemyT = 99; minions = []; items = []; hazards = [];
     seenIntro = {}; growth = 0; score = 0; tempWep = null; currentCostume = null;
     spawnAcc = 99;
-    passers = []; nextPasserT = 99; harassIdx = 0; nextHarassT = 0.25;
+    passers = []; nextPasserT = 99;
     paintGuideCard();
     paintHud(); paintAtkBtn(); paintWeaponHud();
     if (typeof placePlayer === "function") placePlayer();
@@ -4881,11 +4896,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (mn.kbY) { mn.vy = (mn.vy || 0) + mn.kbY; mn.kbY = 0; }
       if (mn.state !== "enter" && mn.state !== "telegraph" && mn.state !== "toss" && mn.state !== "dead" && mn.state !== "leave") {
         mn.liveT = (mn.liveT || 0) + dt;
-        /* GUIDE_V3_HARASS: official kill-queue minions never flee. Pre-unlock harassers leave after a stay, and also leave once the attack unlocks. */
-        if (!(guide && guide.on) && mn.hurtT <= 0 && !minionBusy(mn)) {
-          if (mn.harass && stageIdx() >= 1) mn.state = "leave";
-          else if (mn.harass && mn.liveT >= ((typeof harassLeaveT === "function") ? harassLeaveT() : 10)) mn.state = "leave";
-        }
+        /* Official queue minions never flee or walk off — they stay until killed. */
       }
       if (mn.state === "leave") {
         mn.y = minionStandY(mn, floor);
@@ -4894,7 +4905,11 @@ function drawFig(c, x, y, rot, scale, cut) {
         mn.x = mn.x; /* allow offscreen */
         if (mn.y > floor) mn.y = floor;
         if (typeof clampMinionBelowLane === "function") clampMinionBelowLane(mn);
-        if (mn.x < -90 || mn.x > cssW + 90) { minions.splice(i, 1); continue; }
+        if (mn.x < -90 || mn.x > cssW + 90) {
+          if (typeof noteUnkilledExit === "function") noteUnkilledExit(mn, "leave-offscreen");
+          minions.splice(i, 1);
+          continue;
+        }
         continue;
       }
       mn.face = (mn.state === "charge" || mn.state === "strike" || mn.state === "rush") && mn.vx ? (mn.vx >= 0 ? 1 : -1) : (player.x >= mn.x ? 1 : -1);
@@ -4914,6 +4929,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       if (typeof clampMinionBelowLane === "function") clampMinionBelowLane(mn);
       /* No contact damage and no body strikes — minions never block or hurt by standing near 花生. */
     }
+    if (typeof countSpeciesAlive === "function") countSpeciesAlive();
   }
   function dodgeHintFor(mn) {
     var k = mn && mn.kind, lab = (mn && mn.warnLabel) || "";
@@ -5121,13 +5137,23 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
   function stealCooldown(mn) {
     var greed = Math.min(5, (mn && mn.greed) || 0);
-    var base = difficulty === "easy" ? 5.2 : difficulty === "medium" ? 2.6 : difficulty === "hard" ? 2.35 : 1.7;
+    var pre = (typeof stageIdx === "function" && stageIdx() < 1);
+    var base, greedMul;
+    /* The opening monkey stays until it is killed, so ease pre-unlock steals
+       enough that 花生 can still reach 中花生 on hard and hell. After unlock, use the tighter combat pace. */
+    if (pre) {
+      base = difficulty === "easy" ? 5.2 : difficulty === "medium" ? 3.6 : difficulty === "hard" ? 3.45 : 3.15;
+      greedMul = 1 + greed * 0.08;
+    } else {
+      base = difficulty === "easy" ? 5.2 : difficulty === "medium" ? 2.6 : difficulty === "hard" ? 2.35 : 1.7;
+      greedMul = 1 + greed * 0.16;
+    }
     /* Narrow (mobile) lanes let one minion contest almost every banana; ease hard/hell a little there. */
     if (typeof cssW !== "undefined" && cssW < 520) {
       if (difficulty === "hard") base *= 1.18;
       else if (difficulty === "hell") base *= 1.12;
     }
-    return base / (1 + greed * 0.16);
+    return base / greedMul;
   }
   function minionLeaveT() {
     /* Paced stay used only as a fallback; official minions no longer auto-leave after 中花生. */
@@ -6593,6 +6619,7 @@ function drawFig(c, x, y, rot, scale, cut) {
   }
   function defeatMinion(mn) {
     if (!mn || mn.state === "dead") return;
+    mn._killed = 1;
     mn.state = "dead";
     mn.t = 0.85;
     mn.hp = 0;
@@ -11038,8 +11065,10 @@ function drawFig(c, x, y, rot, scale, cut) {
     currentCostume = "snow_prince"; collected.snow_prince = 1;
     growth = 0; score = 0;
     pointerDown = true; fireHeld = 1;
-    var step = 1 / 30, t, i, it, nearest, bestY, acc = 0;
+    var step = 1 / 30, t, i, it, nearest, bestY, acc = 0, tMid = null, tSuper = null;
     for (acc = 0; acc < seconds; acc += step) {
+      if (tMid == null && typeof stageIdx === "function" && stageIdx() >= 1) tMid = +acc.toFixed(2);
+      if (tSuper == null && typeof stageIdx === "function" && stageIdx() >= 3) tSuper = +acc.toFixed(2);
       if (state === "win" || state === "over") break;
       nearest = null; bestY = -1;
       if (state === "boss") {
@@ -11087,7 +11116,9 @@ function drawFig(c, x, y, rot, scale, cut) {
       growth: growth, stage: stageIdx(),
       bossHp: +(bossHp || 0).toFixed ? +(bossHp || 0).toFixed(1) : (bossHp || 0),
       bossMax: bossMax || 0, grab: +((grab || 0).toFixed ? grab.toFixed(1) : grab),
-      lane: qaLaneBreaches || 0, level: level
+      lane: qaLaneBreaches || 0, level: level,
+      tMid: tMid, tSuper: tSuper, reachedMid: tMid != null,
+      invariant: (typeof speciesInvariantSnapshot === "function") ? speciesInvariantSnapshot() : null
     };
   };
   window.__qaIdleBot = function (diff, seconds) {
@@ -12395,8 +12426,10 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (!hintSeen) issues.push("missing post-tutorial 莎莎 hint");
 
     pointerDown = true;
-    var acc = 0, step = 1 / 20, dodgeX, i, mn, fr;
+    var acc = 0, step = 1 / 20, dodgeX, i, mn, fr, tMid = null, tSuper = null;
     while (acc < 200 && state !== "over" && state !== "win") {
+      if (tMid == null && typeof stageIdx === "function" && stageIdx() >= 1) tMid = +acc.toFixed(2);
+      if (tSuper == null && typeof stageIdx === "function" && stageIdx() >= 3) tSuper = +acc.toFixed(2);
       dodgeX = null; fr = null;
       for (i = 0; i < minions.length; i++) {
         mn = minions[i];
@@ -12445,6 +12478,8 @@ function drawFig(c, x, y, rot, scale, cut) {
       issues: issues, log: log, state: state, score: score, time: +acc.toFixed(2),
       won: state === "win", growth: growth, sharkUses: shark.uses,
       feet: +player.y.toFixed(1), lane: +playerWalkY().toFixed(1),
+      tMid: tMid, tSuper: tSuper, reachedMid: tMid != null,
+      invariant: (typeof speciesInvariantSnapshot === "function") ? speciesInvariantSnapshot() : null,
       pass: issues.length === 0 && state === "win"
     };
   };
@@ -12702,7 +12737,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     rec.afterSuper = { state: state, growth: growth, kills: speciesKills };
     if (state !== "boss") issues.push("boss did not start after 6 kills and 超級花生, state=" + state);
 
-    /* Medium: pre-unlock harassers exist, do not consume the kill queue, then official monkey after unlock. */
+    /* Medium: official monkey from the start. It stays until killed; no rotating harassers. */
     boot("medium");
     growth = 10;
     tick(40);
@@ -12710,57 +12745,82 @@ function drawFig(c, x, y, rot, scale, cut) {
       n: aliveMinions().length,
       kind: aliveMinions()[0] && aliveMinions()[0].kind,
       harass: !!(aliveMinions()[0] && aliveMinions()[0].harass),
+      hp: aliveMinions()[0] && aliveMinions()[0].hp,
+      maxHp: aliveMinions()[0] && aliveMinions()[0].maxHp,
       kills: speciesKills,
       queue: enemyQueue && enemyQueue.length,
       prog: progText()
     };
-    if (rec.medEarly.n !== 1) issues.push("medium should have a harasser before unlock, got " + rec.medEarly.n);
-    if (!rec.medEarly.harass) issues.push("pre-unlock minion was not marked as a harasser");
-    if (speciesKills !== 0) issues.push("harasser counted as a kill");
-    if (rec.medEarly.queue !== 6) issues.push("harasser consumed the official queue, left " + rec.medEarly.queue);
-    var seen = {}, empty = 0, maxEmpty = 0, double = 0, acc2, kinds;
-    for (acc2 = 0; acc2 < 24; acc2 += 1 / 30) {
+    if (rec.medEarly.n !== 1) issues.push("medium should have the official monkey before unlock, got " + rec.medEarly.n);
+    if (rec.medEarly.kind !== "monkey") issues.push("medium first minion should be monkey, got " + rec.medEarly.kind);
+    if (rec.medEarly.harass) issues.push("opening monkey must not be a leaving harasser");
+    if (speciesKills !== 0) issues.push("opening monkey counted as a kill before it died");
+    if (rec.medEarly.queue !== 5) issues.push("monkey should come from the official queue, left " + rec.medEarly.queue);
+    if (!/怪物 0\/6/.test(rec.medEarly.prog || "")) issues.push("progress should stay 怪物 0/6 while the monkey lives, got " + rec.medEarly.prog);
+    var seen = {}, empty = 0, maxEmpty = 0, double = 0, left = 0, acc2, kinds, live;
+    for (acc2 = 0; acc2 < 20; acc2 += 1 / 30) {
       update(1 / 30);
-      var live = aliveMinions();
+      live = aliveMinions();
       if (live.length > 1) double++;
       if (!live.length) { empty += 1 / 30; if (empty > maxEmpty) maxEmpty = empty; }
       else { empty = 0; if (live[0] && live[0].kind) seen[live[0].kind] = 1; }
+      if (minions[0] && minions[0].state === "leave") left++;
     }
     kinds = Object.keys(seen);
-    rec.medHarass = { kinds: kinds, double: double, maxEmpty: +maxEmpty.toFixed(2), kills: speciesKills, queue: enemyQueue && enemyQueue.length };
-    if (double) issues.push("two medium harassers at once");
-    if (maxEmpty > 2.2) issues.push("medium field empty too long: " + maxEmpty.toFixed(2) + "s");
-    if (kinds.length < 2) issues.push("medium harassers did not rotate, saw " + kinds.join(","));
-    if (speciesKills !== 0) issues.push("kills rose during harassment");
-    if (enemyQueue && enemyQueue.length !== 6) issues.push("official queue changed during harassment");
+    rec.medStay = { kinds: kinds, double: double, maxEmpty: +maxEmpty.toFixed(2), left: left, kills: speciesKills, queue: enemyQueue && enemyQueue.length, n: aliveMinions().length };
+    if (double) issues.push("two medium minions at once before unlock");
+    if (maxEmpty > 0.2) issues.push("medium monkey left the field before unlock: empty " + maxEmpty.toFixed(2) + "s");
+    if (kinds.length !== 1 || kinds[0] !== "monkey") issues.push("medium should keep only the monkey before unlock, saw " + kinds.join(","));
+    if (left) issues.push("medium monkey entered leave before unlock");
+    if (speciesKills !== 0) issues.push("kills rose while the opening monkey was still alive");
+    if (enemyQueue && enemyQueue.length !== 5) issues.push("official queue changed while the monkey was still alive");
 
     growth = 40;
-    acc2 = 0;
-    var official = null;
-    while (acc2 < 6 && !official) {
+    tick(12);
+    live = aliveMinions();
+    rec.medUnlock = { n: live.length, kind: live[0] && live[0].kind, harass: !!(live[0] && live[0].harass), kills: speciesKills, prog: progText() };
+    if (!live.length || live[0].kind !== "monkey") issues.push("same monkey must still be on the field after unlock, got " + JSON.stringify(rec.medUnlock));
+    if (live.length !== 1) issues.push("more than one minion after unlock");
+    killAlive();
+    rec.medAfterKill = { kills: speciesKills, n: aliveMinions().length, prog: progText() };
+    if (speciesKills !== 1) issues.push("killing the opening monkey should count as 怪物 1/6, kills=" + speciesKills);
+    if (!/怪物 1\/6/.test(rec.medAfterKill.prog || "")) issues.push("progress after opening kill: " + rec.medAfterKill.prog);
+    acc2 = 0; var next = null;
+    while (acc2 < 3 && !next) {
       update(1 / 30); acc2 += 1 / 30;
-      live = aliveMinions();
-      if (live[0] && !live[0].harass) official = { t: +acc2.toFixed(2), kind: live[0].kind, n: live.length };
+      if (aliveMinions().length) next = { t: +acc2.toFixed(2), kind: aliveMinions()[0].kind, n: aliveMinions().length };
     }
-    rec.medUnlock = official || { t: acc2, kind: aliveMinions()[0] && aliveMinions()[0].kind, n: aliveMinions().length, leftoverHarass: !!(aliveMinions()[0] && aliveMinions()[0].harass) };
-    if (!official || official.kind !== "monkey") issues.push("official queue should start with monkey after unlock, got " + JSON.stringify(rec.medUnlock));
-    if (official && official.n !== 1) issues.push("more than one official minion after unlock");
+    rec.medNext = next;
+    if (!next) issues.push("fruit fly did not spawn after the opening monkey was killed");
+    else {
+      if (next.kind !== "fruit_fly") issues.push("second species should be fruit_fly, got " + next.kind);
+      if (next.n !== 1) issues.push("two minions after the opening kill");
+      if (next.t < 1.1 || next.t > 1.9) issues.push("handoff after opening kill off (got " + next.t + "s)");
+    }
 
-    /* Hard: tight harass gaps, field stays busy. */
+    /* Hard: one official monkey stays; nothing else spawns until it is killed. */
     boot("hard");
     growth = 8;
-    empty = 0; maxEmpty = 0; double = 0; seen = {};
+    tick(20);
+    if (aliveMinions().length !== 1 || (aliveMinions()[0] && aliveMinions()[0].kind !== "monkey")) {
+      issues.push("hard opening monkey missing after spawn, got " + (aliveMinions()[0] && aliveMinions()[0].kind));
+    }
+    empty = 0; maxEmpty = 0; double = 0; left = 0; seen = {};
     for (acc2 = 0; acc2 < 16; acc2 += 1 / 30) {
       update(1 / 30);
       live = aliveMinions();
       if (live.length > 1) double++;
       if (!live.length) { empty += 1 / 30; if (empty > maxEmpty) maxEmpty = empty; }
       else { empty = 0; if (live[0] && live[0].kind) seen[live[0].kind] = 1; }
+      if (minions[0] && minions[0].state === "leave") left++;
     }
-    rec.hardHarass = { kinds: Object.keys(seen), double: double, maxEmpty: +maxEmpty.toFixed(2), n: aliveMinions().length };
-    if (double) issues.push("two hard harassers at once");
-    if (maxEmpty > 1.6) issues.push("hard field empty too long: " + maxEmpty.toFixed(2) + "s");
-    if (Object.keys(seen).length < 2) issues.push("hard harassers did not rotate");
+    rec.hardStay = { kinds: Object.keys(seen), double: double, maxEmpty: +maxEmpty.toFixed(2), left: left, n: aliveMinions().length, queue: enemyQueue && enemyQueue.length, kills: speciesKills };
+    if (double) issues.push("two hard minions at once before unlock");
+    if (maxEmpty > 0.2) issues.push("hard monkey left the field before unlock: empty " + maxEmpty.toFixed(2) + "s");
+    if (Object.keys(seen).length !== 1 || !seen.monkey) issues.push("hard should keep only the monkey before unlock, saw " + Object.keys(seen).join(","));
+    if (left) issues.push("hard monkey entered leave before unlock");
+    if (speciesKills !== 0) issues.push("hard kills rose before the monkey died");
+    if (enemyQueue && enemyQueue.length !== 5) issues.push("hard official queue changed while the monkey was still alive");
 
     rec.issues = issues;
     rec.pass = issues.length === 0;
@@ -12880,7 +12940,6 @@ function drawFig(c, x, y, rot, scale, cut) {
         costumeHold: !!costumeHold, atkUnlockHold: !!atkUnlockHold,
         minions: live.map(function (m) { return { kind: m.kind, harass: !!m.harass, state: m.state, x: +m.x.toFixed(1) }; }),
         visible: !!on, passers: (passers || []).length, queue: enemyQueue && enemyQueue.length,
-        nextHarassT: +((nextHarassT || 0).toFixed ? nextHarassT.toFixed(2) : nextHarassT),
         nextEnemyT: +((nextEnemyT || 0).toFixed ? nextEnemyT.toFixed(2) : nextEnemyT)
       };
       if (extra) { var k; for (k in extra) s[k] = extra[k]; }
@@ -12899,6 +12958,7 @@ function drawFig(c, x, y, rot, scale, cut) {
     }
     function playUntil(seconds, stopAtMid) {
       var step = 1 / 30, acc = 0, ev = [], firstVis = null, firstSpawn = null, firstPasser = null;
+      var kinds = {}, double = 0, left = 0, maxAlive = 0;
       pointerDown = true;
       while (acc < seconds) {
         dismissHolds();
@@ -12914,6 +12974,10 @@ function drawFig(c, x, y, rot, scale, cut) {
         acc += step;
         live = (minions || []).filter(function (m) { return m && m.state !== "dead" && m.state !== "leave"; });
         mn = live[0];
+        if (live.length > maxAlive) maxAlive = live.length;
+        if (live.length > 1) double++;
+        if (mn && mn.kind) kinds[mn.kind] = 1;
+        if (minions[0] && minions[0].state === "leave") left++;
         if (mn && !firstSpawn) firstSpawn = { t: +acc.toFixed(2), kind: mn.kind, x: +mn.x.toFixed(1), harass: !!mn.harass, growth: +growth.toFixed(1), introHold: !!introHold, stage: stageIdx() };
         if (mn && mn.x > 8 && mn.x < cssW - 8 && !firstVis) firstVis = { t: +acc.toFixed(2), kind: mn.kind, name: mn.name, x: +mn.x.toFixed(1), harass: !!mn.harass, growth: +growth.toFixed(1), introHold: !!introHold, stage: stageIdx() };
         if ((passers || []).length && !firstPasser) firstPasser = { t: +acc.toFixed(2), n: passers.length, kind: passers[0] && passers[0].kind, growth: +growth.toFixed(1), stage: stageIdx() };
@@ -12921,7 +12985,7 @@ function drawFig(c, x, y, rot, scale, cut) {
       }
       pointerDown = false;
       ev.push(snap("end", { t: +acc.toFixed(2) }));
-      return { t: +acc.toFixed(2), firstSpawn: firstSpawn, firstVisible: firstVis, firstPasser: firstPasser, growth: +growth.toFixed(1), stage: stageIdx(), end: ev[0] };
+      return { t: +acc.toFixed(2), firstSpawn: firstSpawn, firstVisible: firstVis, firstPasser: firstPasser, growth: +growth.toFixed(1), stage: stageIdx(), end: ev[0], stay: { kinds: Object.keys(kinds), double: double, left: left, maxAlive: maxAlive, kills: speciesKills } };
     }
     function bootFresh(d) {
       try { localStorage.removeItem("huashengBananaV3TutorialDone"); } catch (e) {}
@@ -12941,8 +13005,12 @@ function drawFig(c, x, y, rot, scale, cut) {
       else if (run.firstVisible.kind !== "monkey") { issues.push(label + ": first visible was " + run.firstVisible.kind); r.ok = false; }
       else if (mustBeforeMid && run.firstVisible.stage >= 1) { issues.push(label + ": monkey appeared only after 中花生 (t=" + run.firstVisible.t + ", growth=" + run.firstVisible.growth + ")"); r.ok = false; }
       else if (run.firstVisible.t > 5) { issues.push(label + ": monkey visible only at " + run.firstVisible.t + "s"); r.ok = false; }
+      else if (run.firstVisible.harass) { issues.push(label + ": opening monkey was a leaving harasser"); r.ok = false; }
       else r.ok = true;
       if (run.firstPasser) issues.push(label + ": passer appeared at " + run.firstPasser.t + "s (stage " + run.firstPasser.stage + ")");
+      if (run.stay && run.stay.double) { issues.push(label + ": a second minion appeared before the monkey was killed"); r.ok = false; }
+      if (run.stay && run.stay.left) { issues.push(label + ": opening monkey entered leave"); r.ok = false; }
+      if (run.stay && run.stay.kinds && run.stay.kinds.length > 1 && run.stage < 1) { issues.push(label + ": species rotated before unlock, saw " + run.stay.kinds.join(",")); r.ok = false; }
       rec.runs.push(r);
       return r;
     }
@@ -13023,7 +13091,25 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (!rec.visible) rec.issues.push("no minion on screen before 中花生");
     else if (rec.visible.kind !== "monkey") rec.issues.push("first visible was " + rec.visible.kind + " not 搗蛋小猴子");
     else if (rec.visible.t > 3) rec.issues.push("first visible at " + rec.visible.t + "s, expected within a few seconds");
+    if (rec.visible && rec.visible.harass) rec.issues.push("opening monkey was marked as a leaving harasser");
     if (rec.passers) rec.issues.push("passers still on the field: " + rec.passers);
+    /* Keep running a bit more: the same monkey must stay, alone, at full HP. */
+    var stayUntil = acc + 6, kinds = {}, double = 0, left = 0, live;
+    while (acc < stayUntil && stageIdx() < 1) {
+      update(step);
+      acc += step;
+      growth = 10;
+      if (introHold && typeof tryAdvanceCaption === "function") tryAdvanceCaption();
+      live = alive();
+      if (live.length > 1) double++;
+      if (live[0] && live[0].kind) kinds[live[0].kind] = 1;
+      if (minions[0] && minions[0].state === "leave") left++;
+    }
+    rec.stay = { t: +acc.toFixed(2), kinds: Object.keys(kinds), double: double, left: left, n: alive().length, kills: speciesKills, queue: enemyQueue && enemyQueue.length };
+    if (double) rec.issues.push("a second minion appeared before the monkey was killed");
+    if (left) rec.issues.push("opening monkey entered leave");
+    if (rec.stay.n !== 1 || rec.stay.kinds.join() !== "monkey") rec.issues.push("opening monkey did not stay alone, " + JSON.stringify(rec.stay));
+    if (speciesKills !== 0) rec.issues.push("kills rose before the monkey died");
     rec.pass = rec.issues.length === 0;
     return rec;
   };
@@ -13053,7 +13139,6 @@ function drawFig(c, x, y, rot, scale, cut) {
     if (mn) {
       mn.x = cssW * 0.68;
       mn.y = (typeof floorY === "function") ? floorY() : mn.y;
-      mn.harass = 1;
       mn.state = "walk";
     }
     items = [
@@ -13074,6 +13159,108 @@ function drawFig(c, x, y, rot, scale, cut) {
       x: mn && +mn.x.toFixed(1),
       canFight: mn && (typeof canFightMinion === "function") ? canFightMinion(mn) : null,
       passers: (passers || []).length,
+      t: +acc.toFixed(2),
+      cssW: +cssW.toFixed(1),
+      cssH: +cssH.toFixed(1)
+    };
+  };
+
+  window.__qaKillStayPreview = function (kind) {
+    window.__skipTutorial = true;
+    window.__qaAuto = true;
+    previewFreeze = 0;
+    difficulty = "hard";
+    startGame();
+    if (guide) { guide.on = 0; if (typeof hideGuideCard === "function") hideGuideCard(); }
+    function tick(n) { var i; for (i = 0; i < n; i++) update(1 / 30); }
+    function alive() { return (minions || []).filter(function (m) { return m && m.state !== "dead" && m.state !== "leave"; }); }
+    var acc = 0, mn = null, step = 1 / 30, el;
+    if (kind === "afterkill") {
+      growth = 40;
+      while (acc < 4 && !alive().length) { update(step); acc += step; }
+      mn = alive()[0];
+      if (mn) {
+        if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+        introHold = 0; introT = 0;
+        defeatMinion(mn);
+      }
+      acc = 0; mn = null;
+      while (acc < 3) {
+        update(step); acc += step;
+        if (typeof tryAdvanceCaption === "function" && introHold) tryAdvanceCaption();
+        mn = alive()[0];
+        if (mn && mn.kind === "fruit_fly") break;
+      }
+      if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+      introHold = 0; introT = 0;
+      if (mn) {
+        mn.x = cssW * 0.68;
+        mn.y = (typeof floorY === "function") ? floorY() : mn.y;
+        mn.state = "chase";
+      }
+      items = [
+        { type: "banana", x: cssW * 0.36, y: playTop() + 90, vy: 0, rot: 0.12, rotv: 0.15, phase: 0, variant: 0, scale: 1.1, sway: 0, homing: false }
+      ];
+      floaters = [];
+      if (typeof particles !== "undefined") particles = [];
+      if (typeof puffs !== "undefined") puffs = [];
+      if (typeof stealFX !== "undefined") stealFX = [];
+      if (typeof paintHud === "function") paintHud();
+      if (typeof paintKillProg === "function") paintKillProg();
+      if (typeof paintAtkBtn === "function") paintAtkBtn();
+      previewFreeze = 1;
+      if (typeof renderWithDt === "function") renderWithDt(0);
+      el = document.getElementById("killProg");
+      return {
+        kind: "afterkill",
+        stage: (typeof currentStage === "function") ? currentStage().stage.name : "",
+        growth: growth,
+        prog: el ? el.textContent : "",
+        kills: speciesKills,
+        fly: !!(mn && mn.kind === "fruit_fly"),
+        x: mn && +mn.x.toFixed(1),
+        n: alive().length,
+        canFight: mn && (typeof canFightMinion === "function") ? canFightMinion(mn) : null,
+        t: +acc.toFixed(2),
+        cssW: +cssW.toFixed(1),
+        cssH: +cssH.toFixed(1)
+      };
+    }
+    growth = 10;
+    acc = 0; mn = null;
+    while (acc < 5 && stageIdx() < 1) {
+      update(step);
+      acc += step;
+      growth = 10;
+      mn = alive()[0];
+      if (introHold && typeof tryAdvanceCaption === "function") tryAdvanceCaption();
+      if (mn && mn.kind === "monkey" && mn.x > 8 && mn.x < cssW - 8) break;
+    }
+    if (typeof hideEnemyIntro === "function") hideEnemyIntro();
+    introHold = 0; introT = 0;
+    if (mn) {
+      mn.x = cssW * 0.68;
+      mn.y = (typeof floorY === "function") ? floorY() : mn.y;
+      mn.state = "chase";
+    }
+    items = [
+      { type: "banana", x: cssW * 0.36, y: playTop() + 90, vy: 0, rot: 0.12, rotv: 0.15, phase: 0, variant: 0, scale: 1.1, sway: 0, homing: false }
+    ];
+    floaters = [];
+    if (typeof paintHud === "function") paintHud();
+    if (typeof paintKillProg === "function") paintKillProg();
+    previewFreeze = 1;
+    if (typeof renderWithDt === "function") renderWithDt(0);
+    el = document.getElementById("killProg");
+    return {
+      kind: "early",
+      stage: (typeof currentStage === "function") ? currentStage().stage.name : "",
+      growth: growth,
+      prog: el ? el.textContent : "",
+      monkey: !!(mn && mn.kind === "monkey"),
+      x: mn && +mn.x.toFixed(1),
+      n: alive().length,
+      canFight: mn && (typeof canFightMinion === "function") ? canFightMinion(mn) : null,
       t: +acc.toFixed(2),
       cssW: +cssW.toFixed(1),
       cssH: +cssH.toFixed(1)
